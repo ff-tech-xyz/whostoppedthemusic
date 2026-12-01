@@ -1,5 +1,11 @@
 # Who Stopped The Music
 
+Free, open-source mods from PyreHaven, made for fun and released under MIT.
+
+Open source, MIT. The bundled JLayer decoder keeps its LGPL 2.1 license · [PyreHaven](https://pyrehaven.xyz) · [Discord](https://discord.gg/tZ6Hx2ETA3) · [Modrinth](https://modrinth.com/mod/whostoppedthemusic)
+
+A PyreHaven project by FF-Tech.
+
 Who Stopped The Music is a full soundtrack editor for Minecraft 26.3. Choose what music plays and when, using the game's soundtrack, music discs, or your own MP3 and OGG files.
 
 Keep Minecraft's usual music choices with a few extra controls, build one playlist for the whole game, or give each biome and situation its own soundtrack.
@@ -144,4 +150,4 @@ Made by [PyreHaven](https://pyrehaven.xyz).
 
 [Configuration reference](docs/CONFIGURATION.md) · [Changelog](CHANGELOG.md) · [Architecture and build instructions](docs/ARCHITECTURE.md)
 
-Our code is CC0-1.0. The unmodified bundled JLayer decoder retains its [LGPL 2.1 license](LICENSE_jlayer).
+Our code is MIT. The unmodified bundled JLayer decoder retains its [LGPL 2.1 license](LICENSE_jlayer).
