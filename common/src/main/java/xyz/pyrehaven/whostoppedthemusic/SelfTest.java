@@ -22,6 +22,7 @@ final class SelfTest {
     private static int step;
     private static int waited;
     private static int streamsBefore;
+    private static int lastLogged = -2;
     private static TrackSoundInstance preview;
 
     private SelfTest() {}
@@ -30,11 +31,18 @@ final class SelfTest {
         if (!ENABLED || step < 0) return;
         try {
             var screen = Compat.screen(client);
+            if (step != lastLogged) {
+                lastLogged = step;
+                WhoStoppedTheMusic.LOGGER.info("WSTM self-test step {} (screen: {})", step,
+                        screen == null ? "none" : screen.getClass().getSimpleName());
+            }
             switch (step) {
                 case 0 -> {
                     // Wait for the title screen (resource loading can take a while).
                     if (screen instanceof TitleScreen) step = 1;
                     else if (++waited > 20 * 120) fail(client, "title screen never appeared");
+                    else if (waited % 200 == 0) WhoStoppedTheMusic.LOGGER.info("WSTM self-test waiting for the title screen ({})",
+                            screen == null ? "none" : screen.getClass().getSimpleName());
                 }
                 case 1 -> {
                     check(screen.children().stream().anyMatch(CassetteWidget.class::isInstance),

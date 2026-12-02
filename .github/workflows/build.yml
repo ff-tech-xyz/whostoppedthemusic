@@ -135,7 +135,8 @@ jobs:
       - name: Start NeoForge with the one jar and run the self-test
         run: |
           set -euo pipefail
-          xvfb-run -a ./gradlew --console=plain :neoforge-smoke:runClient -PtestNeoForge=${{ matrix.neoforge }} 2>&1 | tee neoforge.log
+          # The self-test closes the game itself; the time limit only catches a hang.
+          timeout 600 xvfb-run -a ./gradlew --console=plain :neoforge-smoke:runClient -PtestNeoForge=${{ matrix.neoforge }} 2>&1 | tee neoforge.log || true
           grep -q 'WSTM SELF-TEST PASSED' neoforge.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
