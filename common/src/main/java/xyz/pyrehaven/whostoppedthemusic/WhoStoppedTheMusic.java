@@ -38,7 +38,6 @@ public final class WhoStoppedTheMusic {
             new KeyMapping("key.whostoppedthemusic.open", InputConstants.KEY_M, KEY_CATEGORY);
 
     private static Settings settings;
-    private static boolean started;
 
     private WhoStoppedTheMusic() {}
 
@@ -50,16 +49,18 @@ public final class WhoStoppedTheMusic {
         LOGGER.info("Who Stopped The Music {} loaded", VERSION);
     }
 
+    /** Once, when the game has finished starting up (options are loaded). */
+    public static void started(Minecraft client) {
+        if (settings == null) return;
+        settings.completeFirstRun(() -> {
+            client.options.musicFrequency().set(MusicFrequency.CONSTANT);
+            client.options.save();
+        });
+    }
+
     /** End of every client tick, in menus and in game. */
     public static void tick(Minecraft client) {
         if (settings == null) return;
-        if (!started) {
-            started = true;
-            settings.completeFirstRun(() -> {
-                client.options.musicFrequency().set(MusicFrequency.CONSTANT);
-                client.options.save();
-            });
-        }
         while (OPEN_KEY.consumeClick()) {
             if (client.level != null && Compat.screen(client) == null) {
                 Compat.setScreen(client, new MusicScreen(null, settings));

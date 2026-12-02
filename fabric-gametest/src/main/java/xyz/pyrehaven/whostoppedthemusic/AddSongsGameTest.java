@@ -64,7 +64,7 @@ final class AddSongsGameTest {
         context.waitFor(client -> namedWidgetOnClient(Compat.screen(client), "Done").active);
         context.runOnClient(client -> {
             var location = AddSongsScreen.class.getProtectionDomain().getCodeSource().getLocation().toString();
-            check(location.endsWith("whostoppedthemusic-1.2.0.jar"), "Add music screen comes from installable jar");
+            check(location.endsWith("whostoppedthemusic-" + WhoStoppedTheMusic.VERSION + ".jar"), "Add music screen comes from installable jar");
             Compat.screen(client).onFilesDrop(List.of(source.resolve("Add-check.mp3"), source.resolve("Add-check.ogg")));
         });
         context.waitForScreen(ConfirmScreen.class);

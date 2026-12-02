@@ -70,7 +70,7 @@ public final class ClientSmokeGameTest implements FabricClientGameTest, ClientMo
         context.waitForScreen(TitleScreen.class);
         context.runOnClient(client -> {
             var location = WhoStoppedTheMusic.class.getProtectionDomain().getCodeSource().getLocation().getPath();
-            check(location.endsWith("/whostoppedthemusic-1.2.0.jar"), "client tests exercise the installable jar");
+            check(location.endsWith("/mods/whostoppedthemusic-" + WhoStoppedTheMusic.VERSION + ".jar"), "client tests exercise the installable jar");
             DiscoveryGameTest.checkLiveNames(client);
         });
         var feature = selectedFeature();
