@@ -1,10 +1,41 @@
 # Who Stopped The Music architecture
 
-Client-only Fabric mod for Minecraft 26.3 and Java 25. See [configuration](CONFIGURATION.md) for player controls, scenario defaults and the JSON schema.
+Client-only mod for Fabric and NeoForge, Minecraft 26.1 to 26.3, Java 25. One jar covers every loader and version. See [configuration](CONFIGURATION.md) for player controls, scenario defaults and the JSON schema.
+
+## One jar, two loaders, five versions
+
+The project is split like 3rdVive:
+
+- `common/` holds all of the mod: music, UI, settings and mixins. It's compiled against plain Minecraft 26.3, with no loader classes.
+- `fabric/` and `neoforge/` each add one tiny start-up class (hand over the config folder, register the M key) and their metadata file.
+- `./gradlew build` merges both loader jars into `build/libs/whostoppedthemusic-<version>.jar`. Each loader reads only its own metadata (`fabric.mod.json` or `META-INF/neoforge.mods.toml`), its own copy of the bundled MP3 decoder (`META-INF/jars` or `META-INF/jarjar`) and its own start-up class.
+
+Things that used Fabric API events now use shared mixins, so both loaders behave the same:
+
+- `ClientHooksMixin`: first-run setup at game start, plus the per-tick M key.
+- `ScreenHooksMixin`: the cassette player on the title and pause menus, plus M on the title screen.
+- Song streaming: `TrackSoundInstance` has `getAudioStream` (Fabric API's hook) and `getStream` (NeoForge's hook). Both open the same stream.
+
+**Older Minecraft versions.** Minecraft 26.x isn't obfuscated, so a jar built for 26.3 runs on 26.1 wherever the game methods it calls still exist. Just a few were renamed between versions:
+
+| Thing | 26.1 | 26.2 | 26.3 |
+|---|---|---|---|
+| Open screen | `minecraft.screen` / `minecraft.setScreen` | `gui.screen()` / `gui.setScreen` | same as 26.2 |
+| Camera | `getMainCamera()` | `mainCamera()` | same |
+| Boss bar | `gui.getBossOverlay()` | `gui.hud.getBossOverlay()` | same |
+| Open a folder | `Util.getPlatform().openPath` | same as 26.1 | `Blaze3D.openPath` |
+| Vanilla biomes | `VanillaRegistries.createLookup()` | same as 26.1 | `createWorldLookup()` |
+| Sound loading | `resolve(...)` | same as 26.1 | `getOrResolve(...)` + `getSoundEvent()` |
+
+`compat/Compat` looks the first five up by name once at start-up, trying the newest name first. `TrackSoundInstance` simply has both sound-loading methods, and the game calls whichever one it knows. Those methods are marked `@VersionGated` so the checker knows it's on purpose. On 26.1, `MusicManager.stopPlaying` doesn't pick the next song delay (26.2+ does), so the two hooks there are `require = 0`.
+
+**How we know it works.** `tools/LinkCheck.java` reads the finished jar and lists every game class, method, field, override and mixin target it needs that's missing in a given version. `./gradlew linkCheck -PmcJars=<folder with 26.1.jar … 26.3.jar>` runs it for every supported version and fails the build on any gap. Then the real game is run on each version (see Build and verification).
+
+**Adding a new Minecraft version:** bump `minecraft_version`, `neo_form_version`, `fabric_version` and `neoforge_version`, add it to `supported_minecraft` and the two ranges in `gradle.properties`, run `linkCheck`, and add any renamed method to `Compat` the same way.
 
 ## Ownership and contracts
 
-- `WhoStoppedTheMusic` owns initialization, settings, library publication and menu/key hooks.
+- `WhoStoppedTheMusic` owns shared start-up, settings, library publication and menu/key hooks. `WhoStoppedTheMusicFabric` and `WhoStoppedTheMusicNeoForge` only call it.
 - `MusicDirector` belongs to vanilla's `MusicManager`; selection and transport stay inside its existing tick. There is no second background player or tick loop.
 - `Deck`, `TrackNames` and `ContextResolver` contain pure selection/naming rules. Basic uses one deck; Custom retains up to 32 resolution-key decks.
 - `TrackLibrary` reads loaded sounds and registries. Nested event odds use runtime referenced-pool weights; duplicate leaves add, path-local cycles stop. Editor weights reduce by common divisor before proportional 1–100 scaling.
@@ -16,131 +47,152 @@ Client-only Fabric mod for Minecraft 26.3 and Java 25. See [configuration](CONFI
 - `MidpointAudioStream` counts Ogg granules or compressed MP3 headers, decodes through the exact half-sample start and at most three seconds, then fades for 150 ms. MP3 decoding starts at zero to retain reservoir/filter history, not at an approximate byte seek.
 - `Preview` owns one temporary source, never deck history. Cancel/end resumes the same background source while respecting manual pause and jukebox hold.
 - `MusicControls`, `Theme` and `CassetteArtwork` own shared controls, surfaces and 19:10 tapes. Native channel progress drives reels/notes; pause freezes them, mute does not. Vanilla owns notification placement/options/timing; the toast mixin supplies resolved metadata.
-- Feature-sized client tests share one Fabric entrypoint and support helpers. The delayed-stream gate and native boundary assertions remain development-only. Toggle tests diagnose input/pixels without changing renderer behavior.
+- Feature-sized client tests share one Fabric entrypoint and support helpers. They live in `fabric-gametest/` and run the finished merged jar from the mods folder on any supported version. `SelfTest` is a short start-up check for NeoForge (title menu hooks, M key, translations, song list, streaming), used only with `-Dwhostoppedthemusic.selfTest=true`. The delayed-stream gate and native boundary assertions remain development-only. Toggle tests diagnose input/pixels without changing renderer behavior.
 
 ## Build and verification
 
-Run `./gradlew build` for the installable `build/libs/whostoppedthemusic-1.2.0.jar` and JUnit reports. Run `xvfb-run -a ./gradlew runClientGameTest -PpreviewOnly` for one packaged-client selection; omit the selection for the Vanilla smoke case. Other selections are listed in `ClientSmokeGameTest.FEATURES`.
+- `./gradlew build`: the installable `build/libs/whostoppedthemusic-1.3.0.jar` (Fabric + NeoForge).
+- `./gradlew :fabric:test`: JUnit tests.
+- `./gradlew linkCheck -PmcJars=<folder>`: proves the jar links on every supported version (needs the official client jars named `26.1.jar`, `26.1.1.jar`, … in that folder).
+- `xvfb-run -a ./gradlew :fabric-gametest:runClientGameTest -PtestMinecraft=26.1 -PtestFabricApi=0.145.1+26.1`: the in-game test suite on Fabric, on any version, using the finished jar. Add `-PpreviewOnly` (etc.) for one feature; the list is in `ClientSmokeGameTest.FEATURES`. Leave out the version to test 26.3.
+- `xvfb-run -a ./gradlew :neoforge-smoke:runClient -PtestNeoForge=26.1.0.19-beta`: starts NeoForge on that version with the finished jar and runs the self-test. The game closes by itself and logs `WSTM SELF-TEST PASSED` or `FAILED`.
 
-Defaults are checkout-local `build/` and `run/<name>/`. Explicit `-PbuildDir=/absolute/build` and `-PruntimeDir=/absolute/runtime` overrides are optional. Class provenance logs live under the selected build directory's `evidence/`. CI relies on Gradle/Fabric failures, checks the artifact hash between groups, and retains reports/screenshots/logs, including menu, biome and toggle selections.
+Test runs live in `fabric-gametest/run/<version>/` and `neoforge-smoke/build/run/<neoforge version>/`. `-PruntimeDir=/absolute/runtime` moves the Fabric ones. Class provenance logs live under `fabric-gametest/build/evidence/`. CI builds once, runs linkCheck, then runs the client tests and the NeoForge self-test on every supported version, and keeps reports, screenshots and logs.
 
 ## Source inventory
 
 ```text
 whostoppedthemusic/
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/AddSongsGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/BasicGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/BiomeUiGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/CassetteGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/ClientSmokeGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/ControlsGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/CustomPlaybackGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/CustomUiGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/CustomUiSupport.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/DiscoveryGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/GameTestSupport.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/LocalSongsGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/MenuGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/PreviewGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/ScenarioArtworkGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/ScenarioEditorGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/ToggleGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/TransportGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/VanillaGameTest.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/test/mixin/NativeBoundary.java
-├── src/gametest/java/xyz/pyrehaven/whostoppedthemusic/test/mixin/TransportStreamGate.java
-├── src/gametest/resources/assets/discovery/sounds.json
-├── src/gametest/resources/assets/music_namespace/sounds.json
-├── src/gametest/resources/fabric.mod.json
-├── src/gametest/resources/whostoppedthemusic-test.mixins.json
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/JukeboxSetting.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/Mode.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/Settings.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/WhoStoppedTheMusic.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/ClientJukeboxAccessor.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/ClientLevelAccessor.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/LevelSoundMixin.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/MusicChannelMixin.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/MusicManagerAccessor.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/MusicManagerMixin.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/MusicWorldMixin.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/NowPlayingToastMixin.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/PauseScreenMixin.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/PreviewVolumeMixin.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/SoundEngineAccessor.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/SoundEventReferenceAccessor.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/SoundLibraryMixin.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/SoundManagerAccessor.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/TimelineMusicAccessor.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/WeighedSoundEventsAccessor.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/Deck.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/DirectorAccess.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/JukeboxWatcher.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/LevelSoundControl.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/LocalSong.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/MidpointAudioStream.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/Mp3AudioStream.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/MusicChannelControl.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/MusicDirector.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/MusicFolder.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/OverflowMotion.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/SoundChannels.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/Track.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/TrackLibrary.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/TrackNames.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/TrackSoundInstance.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/BiomeCatalog.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/ContextResolver.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/CustomDefaults.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/CustomPlayback.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/Preview.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/Resolution.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/ScenarioConfig.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/ScenarioId.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/Situation.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/SituationReader.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/Special.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/AddSongsScreen.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/BasicPanel.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/CassetteArtwork.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/CassetteWidget.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/MusicControls.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/MusicScreen.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/MusicVolumeSlider.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/OverflowText.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/Theme.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/TransportButton.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/ApplyToAllPopup.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/CustomPanel.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/ScenarioLabels.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/ScenarioList.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/ScenarioScreen.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/Toggle.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/widget/SettingButton.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/widget/SmoothList.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/widget/TrackList.java
-├── src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/widget/WeightSlider.java
-├── src/main/resources/assets/whostoppedthemusic/icon.png
-├── src/main/resources/assets/whostoppedthemusic/lang/en_us.json
-├── src/main/resources/fabric.mod.json
-├── src/main/resources/whostoppedthemusic.mixins.json
-├── src/test/java/xyz/pyrehaven/whostoppedthemusic/ContextResolverTest.java
-├── src/test/java/xyz/pyrehaven/whostoppedthemusic/DeckTest.java
-├── src/test/java/xyz/pyrehaven/whostoppedthemusic/LocalAudioTest.java
-├── src/test/java/xyz/pyrehaven/whostoppedthemusic/MusicFolderTest.java
-├── src/test/java/xyz/pyrehaven/whostoppedthemusic/OverflowMotionTest.java
-├── src/test/java/xyz/pyrehaven/whostoppedthemusic/SettingsTest.java
-├── src/test/java/xyz/pyrehaven/whostoppedthemusic/TrackNamesTest.java
-├── src/test/resources/audio/README.txt
-├── src/test/resources/audio/mono.ogg
-├── src/test/resources/audio/stereo.mp3
+├── build-logic/build.gradle
+├── build-logic/src/main/groovy/multiloader-common.gradle
+├── build-logic/src/main/groovy/multiloader-loader.gradle
+├── common/build.gradle
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/JukeboxSetting.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/Mode.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/SelfTest.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/Settings.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/WhoStoppedTheMusic.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/compat/Compat.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/compat/VersionGated.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/ClientHooksMixin.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/ClientJukeboxAccessor.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/ClientLevelAccessor.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/LevelSoundMixin.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/MusicChannelMixin.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/MusicManagerAccessor.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/MusicManagerMixin.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/MusicWorldMixin.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/NowPlayingToastMixin.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/PauseScreenMixin.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/PreviewVolumeMixin.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/ScreenHooksMixin.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/SoundEngineAccessor.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/SoundEventReferenceAccessor.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/SoundLibraryMixin.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/SoundManagerAccessor.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/TimelineMusicAccessor.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/mixin/WeighedSoundEventsAccessor.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/Deck.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/DirectorAccess.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/JukeboxWatcher.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/LevelSoundControl.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/LocalSong.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/MidpointAudioStream.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/Mp3AudioStream.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/MusicChannelControl.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/MusicDirector.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/MusicFolder.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/OverflowMotion.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/SoundChannels.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/Track.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/TrackLibrary.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/TrackNames.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/TrackSoundInstance.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/BiomeCatalog.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/ContextResolver.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/CustomDefaults.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/CustomPlayback.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/Preview.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/Resolution.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/ScenarioConfig.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/ScenarioId.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/Situation.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/SituationReader.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/music/custom/Special.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/AddSongsScreen.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/BasicPanel.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/CassetteArtwork.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/CassetteWidget.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/MusicControls.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/MusicScreen.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/MusicVolumeSlider.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/OverflowText.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/Theme.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/TransportButton.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/ApplyToAllPopup.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/CustomPanel.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/ScenarioLabels.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/ScenarioList.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/ScenarioScreen.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/custom/Toggle.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/widget/SettingButton.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/widget/SmoothList.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/widget/TrackList.java
+├── common/src/main/java/xyz/pyrehaven/whostoppedthemusic/ui/widget/WeightSlider.java
+├── common/src/main/resources/assets/whostoppedthemusic/icon.png
+├── common/src/main/resources/assets/whostoppedthemusic/lang/en_us.json
+├── common/src/main/resources/whostoppedthemusic.mixins.json
+├── fabric-gametest/build.gradle
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/AddSongsGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/BasicGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/BiomeUiGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/CassetteGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/ClientSmokeGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/ControlsGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/CustomPlaybackGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/CustomUiGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/CustomUiSupport.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/DiscoveryGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/GameTestSupport.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/LocalSongsGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/MenuGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/PreviewGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/ScenarioArtworkGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/ScenarioEditorGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/ToggleGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/TransportGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/VanillaGameTest.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/test/mixin/NativeBoundary.java
+├── fabric-gametest/src/main/java/xyz/pyrehaven/whostoppedthemusic/test/mixin/TransportStreamGate.java
+├── fabric-gametest/src/main/resources/assets/discovery/sounds.json
+├── fabric-gametest/src/main/resources/assets/music_namespace/sounds.json
+├── fabric-gametest/src/main/resources/fabric.mod.json
+├── fabric-gametest/src/main/resources/whostoppedthemusic-test.mixins.json
+├── fabric/build.gradle
+├── fabric/src/main/java/xyz/pyrehaven/whostoppedthemusic/fabric/WhoStoppedTheMusicFabric.java
+├── fabric/src/main/resources/fabric.mod.json
+├── fabric/src/test/java/xyz/pyrehaven/whostoppedthemusic/ContextResolverTest.java
+├── fabric/src/test/java/xyz/pyrehaven/whostoppedthemusic/DeckTest.java
+├── fabric/src/test/java/xyz/pyrehaven/whostoppedthemusic/LocalAudioTest.java
+├── fabric/src/test/java/xyz/pyrehaven/whostoppedthemusic/MusicFolderTest.java
+├── fabric/src/test/java/xyz/pyrehaven/whostoppedthemusic/OverflowMotionTest.java
+├── fabric/src/test/java/xyz/pyrehaven/whostoppedthemusic/SettingsTest.java
+├── fabric/src/test/java/xyz/pyrehaven/whostoppedthemusic/TrackNamesTest.java
+├── fabric/src/test/resources/audio/README.txt
+├── fabric/src/test/resources/audio/mono.ogg
+├── fabric/src/test/resources/audio/stereo.mp3
+├── neoforge-smoke/build.gradle
+├── neoforge/build.gradle
+├── neoforge/src/main/java/xyz/pyrehaven/whostoppedthemusic/neoforge/WhoStoppedTheMusicNeoForge.java
+├── neoforge/src/main/resources/META-INF/neoforge.mods.toml
+├── tools/LinkCheck.java
 ├── build.gradle
 ├── settings.gradle
 ├── gradle.properties
 ├── gradlew
 ├── gradlew.bat
-├── gradle/wrapper/gradle-wrapper.properties
 ├── .github/workflows/build.yml
 ├── docs/ARCHITECTURE.md
-└── docs/CONFIGURATION.md
+├── docs/CONFIGURATION.md
+└── gradle/wrapper/gradle-wrapper.properties
 ```
