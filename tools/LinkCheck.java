@@ -1,0 +1,358 @@
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.classfile.*;
+import java.lang.classfile.attribute.RuntimeInvisibleAnnotationsAttribute;
+import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
+import java.lang.classfile.constantpool.*;
+import java.lang.classfile.instruction.FieldInstruction;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.reflect.AccessFlag;
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.ZipFile;
+
+/**
+ * Checks that a mod jar built against one Minecraft version still links against another.
+ *
+ * Run with Java 25:  java tools/LinkCheck.java --ref <jars built against> --target <jars to run on> --mod <mod jar>
+ * (lists are comma separated; the game jar first, then loader/API jars)
+ *
+ * It reports, in plain words:
+ *   MISSING CLASS    a game class the mod uses doesn't exist in the target version
+ *   MISSING MEMBER   a game method/field the mod calls doesn't exist in the target version
+ *   LOST OVERRIDE    the mod overrides a game method that the target version doesn't have,
+ *                    so the game would silently never call the mod's code
+ *   NOT IMPLEMENTED  the target version has an abstract method the mod's class doesn't provide
+ *   MIXIN ...        a mixin target, @Shadow/@Accessor/@Invoker member, injected method or
+ *                    @At target that isn't in the target version
+ *
+ * Classes annotated with a "VersionGated" annotation (any package) are skipped: they only run
+ * on versions where they've been checked to exist.
+ */
+public final class LinkCheck {
+    record Member(String name, String desc) {}
+
+    static final class Index {
+        final Map<String, byte[]> bytes = new HashMap<>();
+        final Map<String, ClassModel> models = new HashMap<>();
+        final boolean jdk;
+
+        Index(List<Path> jars, boolean jdk) throws IOException {
+            this.jdk = jdk;
+            for (Path jar : jars) {
+                try (var zip = new ZipFile(jar.toFile())) {
+                    var entries = zip.entries();
+                    while (entries.hasMoreElements()) {
+                        var e = entries.nextElement();
+                        String n = e.getName();
+                        if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
+                        String cls = n.substring(0, n.length() - 6);
+                        if (bytes.containsKey(cls)) continue;
+                        try (InputStream in = zip.getInputStream(e)) { bytes.put(cls, in.readAllBytes()); }
+                    }
+                }
+            }
+        }
+
+        ClassModel get(String cls) {
+            if (models.containsKey(cls)) return models.get(cls);
+            byte[] b = bytes.get(cls);
+            if (b == null && jdk) {
+                try (InputStream in = ClassLoader.getSystemResourceAsStream(cls + ".class")) {
+                    if (in != null) b = in.readAllBytes();
+                } catch (IOException ignored) {}
+            }
+            ClassModel m = b == null ? null : ClassFile.of().parse(b);
+            models.put(cls, m);
+            return m;
+        }
+
+        boolean has(String cls) { return get(cls) != null; }
+
+        /** All classes in the hierarchy (self first), resolving across mod + this index. */
+        List<ClassModel> hierarchy(String cls, Index mod) {
+            var out = new ArrayList<ClassModel>();
+            var seen = new HashSet<String>();
+            var queue = new ArrayDeque<String>();
+            queue.add(cls);
+            while (!queue.isEmpty()) {
+                String c = queue.poll();
+                if (!seen.add(c)) continue;
+                ClassModel m = mod.get(c);
+                if (m == null) m = get(c);
+                if (m == null) continue;
+                out.add(m);
+                m.superclass().ifPresent(s -> queue.add(s.asInternalName()));
+                for (var i : m.interfaces()) queue.add(i.asInternalName());
+            }
+            return out;
+        }
+
+        boolean hasMethod(String owner, String name, String desc, Index mod) {
+            for (var m : hierarchy(owner, mod))
+                for (var mm : m.methods())
+                    if (mm.methodName().equalsString(name) && mm.methodType().equalsString(desc)) return true;
+            return false;
+        }
+
+        boolean hasField(String owner, String name, String desc, Index mod) {
+            for (var m : hierarchy(owner, mod))
+                for (var f : m.fields())
+                    if (f.fieldName().equalsString(name) && (desc == null || f.fieldType().equalsString(desc))) return true;
+            return false;
+        }
+
+        boolean hasMethodNamed(String owner, String name) {
+            var m = get(owner);
+            if (m == null) return false;
+            for (var mm : m.methods()) if (mm.methodName().equalsString(name)) return true;
+            return false;
+        }
+    }
+
+    static Index mod, ref, target;
+    static final Set<String> problems = new TreeSet<>();
+
+    public static void main(String[] args) throws Exception {
+        List<Path> refJars = List.of(), targetJars = List.of(), modJars = List.of();
+        for (int i = 0; i < args.length; i += 2) {
+            var list = Arrays.stream(args[i + 1].split(",")).map(Path::of).toList();
+            switch (args[i]) {
+                case "--ref" -> refJars = list;
+                case "--target" -> targetJars = list;
+                case "--mod" -> modJars = list;
+                default -> throw new IllegalArgumentException(args[i]);
+            }
+        }
+        mod = new Index(modJars, false);
+        ref = new Index(refJars, true);
+        target = new Index(targetJars, true);
+
+        for (String cls : new TreeSet<>(mod.bytes.keySet())) {
+            ClassModel m = mod.get(cls);
+            if (annotated(m, "VersionGated")) continue;
+            if (annotated(m, "org/spongepowered/asm/mixin/Mixin")) checkMixin(cls, m);
+            else checkClass(cls, m);
+        }
+        problems.forEach(System.out::println);
+        System.out.println(problems.isEmpty() ? "OK: no problems found" : problems.size() + " problem(s)");
+        System.exit(problems.isEmpty() ? 0 : 1);
+    }
+
+    static boolean isGame(String cls) {
+        return !mod.bytes.containsKey(cls) && ref.bytes.containsKey(cls);
+    }
+
+    static String simple(String cls) { return cls.replace('/', '.'); }
+
+    static void checkClass(String cls, ClassModel m) {
+        String where = simple(cls);
+        // 1. Every game class and member the mod refers to.
+        for (PoolEntry e : m.constantPool()) {
+            if (e instanceof ClassEntry ce) {
+                String c = ce.asInternalName();
+                while (c.startsWith("[")) c = c.substring(1);
+                if (c.startsWith("L") && c.endsWith(";")) c = c.substring(1, c.length() - 1);
+                if (isGame(c) && !target.has(c)) problems.add("MISSING CLASS   " + simple(c) + "  (used by " + where + ")");
+            } else if (e instanceof MemberRefEntry mr) {
+                String owner = mr.owner().asInternalName();
+                if (owner.startsWith("[")) continue;
+                String name = mr.name().stringValue(), desc = mr.type().stringValue();
+                boolean method = !(mr instanceof FieldRefEntry);
+                boolean inRef = method ? ref.hasMethod(owner, name, desc, mod) : ref.hasField(owner, name, desc, mod);
+                if (!inRef) continue; // mod's own member or JDK quirk; javac already checked these
+                if (declaredByMod(owner, name, desc, method)) continue;
+                boolean inTarget = method ? target.hasMethod(owner, name, desc, mod) : target.hasField(owner, name, desc, mod);
+                if (!inTarget) problems.add("MISSING MEMBER  " + simple(owner) + "." + name + (method ? desc : " : " + desc) + "  (used by " + where + ")");
+            }
+        }
+        // 2. Overrides and abstract methods, only for classes extending game types.
+        boolean extendsGame = ref.hierarchy(cls, mod).stream().skip(1).anyMatch(c -> isGame(c.thisClass().asInternalName()));
+        if (!extendsGame) return;
+        for (var mm : m.methods()) {
+            if (mm.flags().has(AccessFlag.STATIC) || mm.flags().has(AccessFlag.PRIVATE)) continue;
+            String name = mm.methodName().stringValue(), desc = mm.methodType().stringValue();
+            if (name.startsWith("<")) continue;
+            if (gameSuperHas(ref, cls, name, desc) && !gameSuperHas(target, cls, name, desc))
+                problems.add("LOST OVERRIDE   " + where + "." + name + desc + "  (the target version never calls it)");
+        }
+        if (!m.flags().has(AccessFlag.ABSTRACT) && !m.flags().has(AccessFlag.INTERFACE)) {
+            for (var c : target.hierarchy(cls, mod)) {
+                for (var mm : c.methods()) {
+                    if (!mm.flags().has(AccessFlag.ABSTRACT)) continue;
+                    String name = mm.methodName().stringValue(), desc = mm.methodType().stringValue();
+                    if (!implemented(cls, name, desc))
+                        problems.add("NOT IMPLEMENTED " + where + " lacks " + simple(c.thisClass().asInternalName()) + "." + name + desc);
+                }
+            }
+        }
+    }
+
+    static boolean declaredByMod(String owner, String name, String desc, boolean method) {
+        for (var c : ref.hierarchy(owner, mod)) {
+            if (!mod.bytes.containsKey(c.thisClass().asInternalName())) continue;
+            if (method) { for (var mm : c.methods()) if (mm.methodName().equalsString(name) && mm.methodType().equalsString(desc)) return true; }
+            else for (var f : c.fields()) if (f.fieldName().equalsString(name) && f.fieldType().equalsString(desc)) return true;
+        }
+        return false;
+    }
+
+    static boolean gameSuperHas(Index idx, String cls, String name, String desc) {
+        for (var c : idx.hierarchy(cls, mod)) {
+            if (mod.bytes.containsKey(c.thisClass().asInternalName())) continue;
+            for (var mm : c.methods())
+                if (mm.methodName().equalsString(name) && mm.methodType().equalsString(desc)
+                        && !mm.flags().has(AccessFlag.STATIC) && !mm.flags().has(AccessFlag.PRIVATE)) return true;
+        }
+        return false;
+    }
+
+    static boolean implemented(String cls, String name, String desc) {
+        for (var c : target.hierarchy(cls, mod))
+            for (var mm : c.methods())
+                if (mm.methodName().equalsString(name) && mm.methodType().equalsString(desc) && !mm.flags().has(AccessFlag.ABSTRACT)) return true;
+        return false;
+    }
+
+    // ---------- mixins ----------
+
+    static void checkMixin(String cls, ClassModel m) {
+        String where = simple(cls);
+        var mixin = annotation(m, "org/spongepowered/asm/mixin/Mixin");
+        List<String> targets = new ArrayList<>();
+        for (var el : mixin.elements()) {
+            if (el.name().equalsString("value") && el.value() instanceof AnnotationValue.OfArray arr)
+                for (var v : arr.values()) if (v instanceof AnnotationValue.OfClass oc) targets.add(stripL(oc.className().stringValue()));
+            if (el.name().equalsString("targets") && el.value() instanceof AnnotationValue.OfArray arr)
+                for (var v : arr.values()) if (v instanceof AnnotationValue.OfString s) targets.add(s.stringValue().replace('.', '/'));
+        }
+        for (String t : targets) {
+            if (!target.has(t)) { problems.add("MIXIN TARGET    " + simple(t) + " is missing  (" + where + ")"); continue; }
+            ClassModel tm = target.get(t);
+            for (var f : m.fields()) {
+                if (annotatedMember(f.attributes(), "org/spongepowered/asm/mixin/Shadow") != null
+                        && !target.hasField(t, f.fieldName().stringValue(), f.fieldType().stringValue(), mod))
+                    problems.add("MIXIN SHADOW    " + simple(t) + "." + f.fieldName() + " : " + f.fieldType() + "  (" + where + ")");
+            }
+            for (var mm : m.methods()) {
+                String name = mm.methodName().stringValue(), desc = mm.methodType().stringValue();
+                var attrs = mm.attributes();
+                if (annotatedMember(attrs, "org/spongepowered/asm/mixin/Shadow") != null && !target.hasMethod(t, name, desc, mod))
+                    problems.add("MIXIN SHADOW    " + simple(t) + "." + name + desc + "  (" + where + ")");
+                var acc = annotatedMember(attrs, "org/spongepowered/asm/mixin/gen/Accessor");
+                if (acc != null) {
+                    String field = stringValue(acc, "value");
+                    var md = mm.methodTypeSymbol();
+                    String type = md.parameterCount() == 0 ? md.returnType().descriptorString() : md.parameterType(0).descriptorString();
+                    if (!target.hasField(t, field, type, mod))
+                        problems.add("MIXIN ACCESSOR  " + simple(t) + "." + field + " : " + type + "  (" + where + ")");
+                }
+                var inv = annotatedMember(attrs, "org/spongepowered/asm/mixin/gen/Invoker");
+                if (inv != null && !target.hasMethod(t, stringValue(inv, "value"), desc, mod))
+                    problems.add("MIXIN INVOKER   " + simple(t) + "." + stringValue(inv, "value") + desc + "  (" + where + ")");
+                for (String inj : List.of("Inject", "Redirect", "ModifyArg", "ModifyVariable", "ModifyConstant")) {
+                    var a = annotatedMember(attrs, "org/spongepowered/asm/mixin/injection/" + inj);
+                    if (a != null) checkInjector(t, tm, a, where + "." + name);
+                }
+                for (String inj : List.of("WrapOperation", "ModifyExpressionValue", "WrapWithCondition", "ModifyReturnValue")) {
+                    var a = annotatedMember(attrs, "com/llamalad7/mixinextras/injector/" + inj);
+                    if (a == null) a = annotatedMember(attrs, "com/llamalad7/mixinextras/injector/wrapoperation/" + inj);
+                    if (a != null) checkInjector(t, tm, a, where + "." + name);
+                }
+            }
+        }
+    }
+
+    static void checkInjector(String t, ClassModel tm, Annotation a, String where) {
+        List<String> methods = strings(a, "method");
+        List<Annotation> ats = new ArrayList<>();
+        for (var el : a.elements()) {
+            if (!el.name().equalsString("at")) continue;
+            if (el.value() instanceof AnnotationValue.OfAnnotation oa) ats.add(oa.annotation());
+            if (el.value() instanceof AnnotationValue.OfArray arr)
+                for (var v : arr.values()) if (v instanceof AnnotationValue.OfAnnotation oa) ats.add(oa.annotation());
+        }
+        for (String spec : methods) {
+            String name = spec, desc = null;
+            int p = spec.indexOf('(');
+            if (p >= 0) { name = spec.substring(0, p); desc = spec.substring(p); }
+            List<MethodModel> found = new ArrayList<>();
+            for (var mm : tm.methods())
+                if (mm.methodName().equalsString(name) && (desc == null || mm.methodType().equalsString(desc))) found.add(mm);
+            if (found.isEmpty()) { problems.add("MIXIN METHOD    " + simple(t) + "." + spec + " is missing  (" + where + ")"); continue; }
+            for (var at : ats) {
+                String kind = stringValue(at, "value");
+                String tgt = stringValue(at, "target");
+                if (tgt == null || !(kind.equals("INVOKE") || kind.equals("FIELD") || kind.startsWith("INVOKE_"))) continue;
+                boolean hit = false;
+                for (var mm : found) if (mm.code().isPresent() && codeHits(mm.code().get(), tgt)) hit = true;
+                if (!hit) problems.add("MIXIN AT        " + simple(t) + "." + spec + " no longer contains " + tgt + "  (" + where + ")");
+            }
+        }
+    }
+
+    static boolean codeHits(CodeModel code, String tgt) {
+        // tgt: Lowner;name(desc)ret   or   Lowner;name:Ltype;
+        int semi = tgt.indexOf(';');
+        String owner = tgt.substring(1, semi);
+        String rest = tgt.substring(semi + 1);
+        boolean field = rest.contains(":");
+        String name = field ? rest.substring(0, rest.indexOf(':')) : rest.substring(0, rest.indexOf('('));
+        String desc = field ? rest.substring(rest.indexOf(':') + 1) : rest.substring(rest.indexOf('('));
+        for (var el : code) {
+            if (!field && el instanceof InvokeInstruction ii && ii.owner().asInternalName().equals(owner)
+                    && ii.name().equalsString(name) && ii.type().equalsString(desc)) return true;
+            if (field && el instanceof FieldInstruction fi && fi.owner().asInternalName().equals(owner)
+                    && fi.name().equalsString(name) && fi.type().equalsString(desc)) return true;
+        }
+        return false;
+    }
+
+    // ---------- annotation helpers ----------
+
+    static List<Annotation> annotations(List<? extends Attribute<?>> attrs) {
+        var out = new ArrayList<Annotation>();
+        for (var at : attrs) {
+            if (at instanceof RuntimeInvisibleAnnotationsAttribute ra) out.addAll(ra.annotations());
+            if (at instanceof RuntimeVisibleAnnotationsAttribute ra) out.addAll(ra.annotations());
+        }
+        return out;
+    }
+
+    static boolean annotated(ClassModel m, String suffix) {
+        for (var a : annotations(m.attributes())) if (stripL(a.className().stringValue()).endsWith(suffix)) return true;
+        return false;
+    }
+
+    static Annotation annotation(ClassModel m, String type) {
+        for (var a : annotations(m.attributes())) if (stripL(a.className().stringValue()).equals(type)) return a;
+        return null;
+    }
+
+    static Annotation annotatedMember(List<? extends Attribute<?>> attrs, String type) {
+        for (var a : annotations(attrs)) if (stripL(a.className().stringValue()).equals(type)) return a;
+        return null;
+    }
+
+    static String stringValue(Annotation a, String key) {
+        for (var el : a.elements())
+            if (el.name().equalsString(key)) {
+                if (el.value() instanceof AnnotationValue.OfString s) return s.stringValue();
+                if (el.value() instanceof AnnotationValue.OfEnum e) return e.constantName().stringValue();
+            }
+        return null;
+    }
+
+    static List<String> strings(Annotation a, String key) {
+        var out = new ArrayList<String>();
+        for (var el : a.elements()) {
+            if (!el.name().equalsString(key)) continue;
+            if (el.value() instanceof AnnotationValue.OfString s) out.add(s.stringValue());
+            if (el.value() instanceof AnnotationValue.OfArray arr)
+                for (var v : arr.values()) if (v instanceof AnnotationValue.OfString s) out.add(s.stringValue());
+        }
+        return out;
+    }
+
+    static String stripL(String s) { return s.startsWith("L") && s.endsWith(";") ? s.substring(1, s.length() - 1) : s; }
+}
