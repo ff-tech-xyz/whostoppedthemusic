@@ -61,6 +61,7 @@ public final class WhoStoppedTheMusic {
     /** End of every client tick, in menus and in game. */
     public static void tick(Minecraft client) {
         if (settings == null) return;
+        SelfTest.tick(client);
         while (OPEN_KEY.consumeClick()) {
             if (client.level != null && Compat.screen(client) == null) {
                 Compat.setScreen(client, new MusicScreen(null, settings));
