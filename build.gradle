@@ -4,6 +4,16 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.149' apply false
 }
 
+// Google's copy of Maven Central first in every project (CI runners often get rate-limited by Central).
+allprojects {
+    repositories {
+        maven {
+            name = 'MavenCentralMirror'
+            url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+        }
+    }
+}
+
 // One jar that loads on both Fabric and NeoForge (same approach as 3rdVive).
 // Minecraft 26.x isn't obfuscated, so both loaders see the same class names and the
 // shared code compiled for each side is the same. Each loader only reads its own

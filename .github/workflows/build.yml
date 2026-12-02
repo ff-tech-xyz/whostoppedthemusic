@@ -28,8 +28,13 @@ jobs:
           java-version: '25.0.4+7.0.LTS'
           # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
           cache: gradle
-      - name: Build the one jar and run unit tests
-        run: ./gradlew --console=plain build :fabric:test
+      - name: Build the one jar and run unit tests (retried if rate-limited)
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew --console=plain build :fabric:test && exit 0
+            sleep $((attempt * 30))
+          done
+          exit 1
       - name: Check the jar links on every supported Minecraft version
         run: |
           set -euo pipefail
