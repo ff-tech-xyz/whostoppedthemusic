@@ -2,6 +2,10 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+// The merged jar needs both loader projects set up first.
+evaluationDependsOn(':fabric')
+evaluationDependsOn(':neoforge')
+
 // Starts NeoForge on any supported Minecraft version with the finished merged jar in the
 // mods folder (exactly what players install) and runs the mod's built-in self-test:
 //   ./gradlew :neoforge-smoke:runClient -PtestNeoForge=26.1.0.19-beta

@@ -2,6 +2,10 @@ plugins {
     id 'net.fabricmc.fabric-loom'
 }
 
+// The merged jar needs both loader projects set up first.
+evaluationDependsOn(':fabric')
+evaluationDependsOn(':neoforge')
+
 // This project is only the test mod. It never compiles Who Stopped The Music itself: it runs
 // the finished merged jar (the file players install) on whichever Minecraft version is picked.
 def testMinecraft = providers.gradleProperty('testMinecraft').getOrElse(minecraft_version)
