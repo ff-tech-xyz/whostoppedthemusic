@@ -23,6 +23,7 @@ final class SelfTest {
     private static int waited;
     private static int streamsBefore;
     private static int lastLogged = -2;
+    private static boolean reportedLoadingIssues;
     private static TrackSoundInstance preview;
 
     private SelfTest() {}
@@ -39,6 +40,10 @@ final class SelfTest {
             switch (step) {
                 case 0 -> {
                     // Wait for the title screen (resource loading can take a while).
+                    if (screen != null && screen.getClass().getSimpleName().equals("LoadingErrorScreen") && !reportedLoadingIssues) {
+                        reportedLoadingIssues = true;
+                        reportLoadingIssues(screen);
+                    }
                     if (screen instanceof TitleScreen) step = 1;
                     else if (++waited > 20 * 120) fail(client, "title screen never appeared");
                     else if (waited % 200 == 0) WhoStoppedTheMusic.LOGGER.info("WSTM self-test waiting for the title screen ({})",
@@ -84,6 +89,21 @@ final class SelfTest {
         } catch (RuntimeException | AssertionError error) {
             WhoStoppedTheMusic.LOGGER.error("WSTM SELF-TEST FAILED", error);
             fail(client, String.valueOf(error.getMessage()));
+        }
+    }
+
+    /** NeoForge's loading problems screen doesn't log its issues; print what it holds. */
+    private static void reportLoadingIssues(Object screen) {
+        for (Class<?> type = screen.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            for (var field : type.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+                try {
+                    field.setAccessible(true);
+                    WhoStoppedTheMusic.LOGGER.error("WSTM loading issue screen {}.{} = {}", type.getSimpleName(), field.getName(), field.get(screen));
+                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // Some fields can't be opened; the rest are enough.
+                }
+            }
         }
     }
 
