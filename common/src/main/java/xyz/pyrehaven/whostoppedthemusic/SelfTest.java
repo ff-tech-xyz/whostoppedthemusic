@@ -4,7 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
+import net.minecraft.resources.Identifier;
+import xyz.pyrehaven.whostoppedthemusic.music.TrackSoundInstance;
 import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
 import xyz.pyrehaven.whostoppedthemusic.ui.CassetteWidget;
 import xyz.pyrehaven.whostoppedthemusic.ui.MusicScreen;
@@ -12,13 +14,15 @@ import xyz.pyrehaven.whostoppedthemusic.ui.MusicScreen;
 /**
  * A quick start-up check for loaders without a client test framework (NeoForge).
  * Only runs when the game is started with -Dwhostoppedthemusic.selfTest=true; it then
- * checks the title screen hooks, the M key, translations and the song list, prints
+ * checks the title screen hooks, the M key, translations, the song list and song streaming, prints
  * PASSED or FAILED to the log, and closes the game.
  */
 final class SelfTest {
     static final boolean ENABLED = Boolean.getBoolean("whostoppedthemusic.selfTest");
     private static int step;
     private static int waited;
+    private static int streamsBefore;
+    private static TrackSoundInstance preview;
 
     private SelfTest() {}
 
@@ -35,7 +39,7 @@ final class SelfTest {
                 case 1 -> {
                     check(screen.children().stream().anyMatch(CassetteWidget.class::isInstance),
                             "cassette player is on the title screen");
-                    check(I18n.exists("key.whostoppedthemusic.open"), "the mod's translations are loaded");
+                    check(Language.getInstance().has("key.whostoppedthemusic.open"), "the mod's translations are loaded");
                     check(WhoStoppedTheMusic.screenKey(screen, new KeyEvent(InputConstants.KEY_M, 0, 0)), "M is handled on the title screen");
                     step = 2;
                     waited = 0;
@@ -45,9 +49,23 @@ final class SelfTest {
                     if (++waited < 20) return; // let it draw for a second
                     check(!WhoStoppedTheMusic.LIBRARY.tracks().isEmpty(), "the song list found Minecraft's music");
                     screen.onClose();
+                    // Play a song preview through the mod's own stream (the loader's sound hook).
+                    streamsBefore = TrackSoundInstance.streamsOpened();
+                    preview = new TrackSoundInstance(Identifier.fromNamespaceAndPath(WhoStoppedTheMusic.MOD_ID, "self_test"),
+                            WhoStoppedTheMusic.LIBRARY.tracks().getFirst(), true);
+                    client.getSoundManager().play(preview);
                     step = 3;
+                    waited = 0;
                 }
                 case 3 -> {
+                    if (TrackSoundInstance.streamsOpened() == streamsBefore) {
+                        if (++waited > 20 * 10) fail(client, "the loader never asked the mod for the song stream");
+                        return;
+                    }
+                    client.getSoundManager().stop(preview);
+                    step = 4;
+                }
+                case 4 -> {
                     check(screen instanceof TitleScreen, "closing the music screen returns to the title screen");
                     WhoStoppedTheMusic.LOGGER.info("WSTM SELF-TEST PASSED");
                     step = -1;
