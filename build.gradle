@@ -1,109 +1,70 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'java-base'
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.neoforged.moddev' version '2.0.149' apply false
 }
 
-group = project.maven_group
-version = project.mod_version
+// One jar that loads on both Fabric and NeoForge (same approach as 3rdVive).
+// Minecraft 26.x isn't obfuscated, so both loaders see the same class names and the
+// shared code compiled for each side is the same. Each loader only reads its own
+// metadata (fabric.mod.json / META-INF/neoforge.mods.toml), its own nested jars
+// (META-INF/jars / META-INF/jarjar) and its own entry class.
+tasks.register('mergedJar', Jar) {
+    group = 'build'
+    description = 'Builds whostoppedthemusic-<version>.jar that works on Fabric and NeoForge, Minecraft 26.1 to 26.3.'
+    def fabricJar = project(':fabric').tasks.named('jar')
+    def neoJar = project(':neoforge').tasks.named('jar')
+    dependsOn(fabricJar, neoJar)
 
-base {
-    archivesName = project.archives_base_name
-}
+    archiveBaseName = mod_id
+    archiveVersion = version
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
-layout.buildDirectory = file(providers.gradleProperty('buildDir').getOrElse('build'))
-def runtimeDir = file(providers.gradleProperty('runtimeDir').getOrElse('.'))
-def evidenceDir = new File(layout.buildDirectory.get().asFile, 'evidence')
+    from({ zipTree(fabricJar.get().archiveFile) }) { exclude 'META-INF/MANIFEST.MF' }
+    from({ zipTree(neoJar.get().archiveFile) }) { exclude 'META-INF/MANIFEST.MF' }
 
-loom {
-    clientOnlyMinecraftJar()
-    mods {
-        whostoppedthemusic {
-            sourceSet sourceSets.main
+    // Fabric's manifest is a superset of NeoForge's (it adds Fabric-Mapping-Namespace etc.), so copy it.
+    doFirst {
+        def jf = new java.util.jar.JarFile(fabricJar.get().archiveFile.get().asFile)
+        try {
+            jf.manifest.mainAttributes.each { k, v -> manifest.attributes((k.toString()): v.toString()) }
+        } finally {
+            jf.close()
         }
+        manifest.attributes('Implementation-Title': mod_name, 'Supported-Minecraft': supported_minecraft)
     }
 }
 
-fabricApi {
-    configureTests {
-        createSourceSet = true
-        modId = 'whostoppedthemusic-test'
-        enableGameTests = false
-        enableClientGameTests = true
+tasks.named('build') {
+    dependsOn('mergedJar')
+}
+
+// Checks the merged jar against every supported Minecraft version's official client jar.
+// Pass -PmcJars=<folder with 26.1.jar, 26.1.1.jar, ...>.
+tasks.register('linkCheck') {
+    group = 'verification'
+    description = 'Proves the merged jar only uses game code that exists in every supported Minecraft version.'
+    dependsOn('mergedJar')
+    def jarFile = tasks.named('mergedJar').flatMap { it.archiveFile }
+    def folder = providers.gradleProperty('mcJars')
+    def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(java_version as int) }
+    doLast {
+        if (!folder.isPresent()) throw new GradleException('Pass -PmcJars=<folder with the official client jars>')
+        def dir = file(folder.get())
+        def ref = new File(dir, "${minecraft_version}.jar")
+        def failed = []
+        supported_minecraft.split(',').each { mc ->
+            def out = new ByteArrayOutputStream()
+            def result = providers.exec {
+                executable = launcher.get().executablePath.asFile
+                args(rootProject.file('tools/LinkCheck.java').path, '--ref', ref.path,
+                        '--target', new File(dir, "${mc}.jar").path, '--mod', jarFile.get().asFile.path)
+                ignoreExitValue = true
+            }
+            println "== Minecraft ${mc}\n" + result.standardOutput.asText.get()
+            if (result.result.get().exitValue != 0) failed << mc
+        }
+        if (failed) throw new GradleException("Doesn't link on: ${failed.join(', ')}")
     }
-}
-
-// Optional runtime root keeps local operator data separate without imposing a checkout layout.
-loom.runs.configureEach {
-    runDirectory.set(new File(runtimeDir, "run/${name}"))
-}
-
-repositories {
-    mavenCentral()
-}
-
-dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-    implementation "dev.mccue:jlayer-decoder:${project.jlayer_version}"
-    include "dev.mccue:jlayer-decoder:${project.jlayer_version}"
-    testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
-}
-
-sourceSets.gametest.resources.srcDir('src/test/resources')
-
-java {
-    toolchain.languageVersion = JavaLanguageVersion.of(25)
-}
-
-tasks.withType(JavaCompile).configureEach {
-    options.release = 25
-}
-
-tasks.named('test') {
-    useJUnitPlatform()
-    failOnNoDiscoveredTests = true
-    def testTemp = new File(layout.buildDirectory.get().asFile, 'test-temp')
-    workingDir testTemp
-    systemProperty 'java.io.tmpdir', testTemp.absolutePath
-    doFirst { testTemp.mkdirs() }
-}
-
-tasks.named('processResources') {
-    def metadata = [version: project.version, minecraft_version: project.minecraft_version,
-                    loader_version: project.loader_version, fabric_api_version: project.fabric_api_version]
-    inputs.properties metadata
-    filesMatching('fabric.mod.json') {
-        expand metadata
-    }
-}
-
-tasks.named('jar') {
-    from('LICENSE') {
-        rename { "LICENSE_${project.archives_base_name}" }
-    }
-    from('LICENSE_jlayer')
-}
-
-// Exercise the installable artifact, not an equivalent set of source outputs.
-tasks.named('runClientGameTest') {
-    dependsOn tasks.named('jar'), tasks.named('gametestClasses')
-    classpath = files(classpath.files).minus(sourceSets.main.output)
-            .plus(files(tasks.named('jar').flatMap { it.archiveFile }))
-    jvmArgs "-Xlog:class+load=info:file=${new File(evidenceDir, 'client-classes.log')}"
-    systemProperty 'fabric.client.gametest.modid', 'whostoppedthemusic-test'
-    systemProperty 'whostoppedthemusic.transportOnly', project.hasProperty('transportOnly')
-    systemProperty 'whostoppedthemusic.basicOnly', project.hasProperty('basicOnly')
-    systemProperty 'whostoppedthemusic.basicUiOnly', project.hasProperty('basicUiOnly')
-    systemProperty 'whostoppedthemusic.discoveryOnly', project.hasProperty('discoveryOnly')
-    systemProperty 'whostoppedthemusic.customOnly', project.hasProperty('customOnly')
-    systemProperty 'whostoppedthemusic.customUiOnly', project.hasProperty('customUiOnly')
-    systemProperty 'whostoppedthemusic.biomeUiOnly', project.hasProperty('biomeUiOnly')
-    systemProperty 'whostoppedthemusic.toggleOnly', project.hasProperty('toggleOnly')
-    systemProperty 'whostoppedthemusic.previewOnly', project.hasProperty('previewOnly')
-    systemProperty 'whostoppedthemusic.controlsOnly', project.hasProperty('controlsOnly')
-    systemProperty 'whostoppedthemusic.artworkOnly', project.hasProperty('artworkOnly')
-    systemProperty 'whostoppedthemusic.menuOnly', project.hasProperty('menuOnly')
-    systemProperty 'whostoppedthemusic.ownSongsOnly', project.hasProperty('ownSongsOnly')
-    systemProperty 'whostoppedthemusic.addSongsOnly', project.hasProperty('addSongsOnly')
-    doFirst { evidenceDir.mkdirs() }
 }

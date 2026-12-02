@@ -26,8 +26,8 @@ import java.util.zip.ZipFile;
  *   MIXIN ...        a mixin target, @Shadow/@Accessor/@Invoker member, injected method or
  *                    @At target that isn't in the target version
  *
- * Classes annotated with a "VersionGated" annotation (any package) are skipped: they only run
- * on versions where they've been checked to exist.
+ * Classes and methods annotated with a "VersionGated" annotation (any package) are skipped on
+ * purpose: they only matter on some versions. Mixin hooks with require = 0 are optional too.
  */
 public final class LinkCheck {
     record Member(String name, String desc) {}
@@ -173,6 +173,7 @@ public final class LinkCheck {
             if (mm.flags().has(AccessFlag.STATIC) || mm.flags().has(AccessFlag.PRIVATE)) continue;
             String name = mm.methodName().stringValue(), desc = mm.methodType().stringValue();
             if (name.startsWith("<")) continue;
+            if (annotations(mm.attributes()).stream().anyMatch(a -> stripL(a.className().stringValue()).endsWith("VersionGated"))) continue;
             if (gameSuperHas(ref, cls, name, desc) && !gameSuperHas(target, cls, name, desc))
                 problems.add("LOST OVERRIDE   " + where + "." + name + desc + "  (the target version never calls it)");
         }
@@ -264,6 +265,9 @@ public final class LinkCheck {
     }
 
     static void checkInjector(String t, ClassModel tm, Annotation a, String where) {
+        // require = 0 marks a hook that is optional on purpose (only some versions have the spot).
+        for (var el : a.elements())
+            if (el.name().equalsString("require") && el.value() instanceof AnnotationValue.OfInt i && i.intValue() == 0) return;
         List<String> methods = strings(a, "method");
         List<Annotation> ats = new ArrayList<>();
         for (var el : a.elements()) {
