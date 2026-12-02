@@ -168,7 +168,7 @@ final class GameTestSupport {
 
     static NowPlayingToast nowPlayingToast(Minecraft client) {
         try {
-            var manager = client.gui.toastManager();
+            var manager = TestCompat.toasts(client);
             var vanilla = manager.getClass().getDeclaredField("nowPlayingToast");
             vanilla.setAccessible(true);
             var instance = vanilla.get(manager);

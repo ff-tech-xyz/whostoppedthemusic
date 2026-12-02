@@ -70,7 +70,7 @@ final class VanillaGameTest {
 
     static void checkReboundKey(ClientGameTestContext context) {
         context.runOnClient(client -> {
-            KeyMapping.get("key.whostoppedthemusic.open").setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_N));
+            KeyMapping.get("key.whostoppedthemusic.open").setKey(TestCompat.key(InputConstants.KEY_N));
             KeyMapping.resetMapping();
         });
         context.getInput().pressKey(InputConstants.KEY_M);
@@ -80,7 +80,7 @@ final class VanillaGameTest {
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitForScreen(null);
         context.runOnClient(client -> {
-            KeyMapping.get("key.whostoppedthemusic.open").setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_M));
+            KeyMapping.get("key.whostoppedthemusic.open").setKey(TestCompat.key(InputConstants.KEY_M));
             KeyMapping.resetMapping();
         });
     }

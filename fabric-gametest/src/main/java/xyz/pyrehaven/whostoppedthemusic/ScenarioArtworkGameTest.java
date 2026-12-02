@@ -75,9 +75,9 @@ final class ScenarioArtworkGameTest {
                 } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
                 var timed = new NowPlayingToast();
                 timed.showToast(client.options);
-                timed.update(client.gui.toastManager(), 9999);
+                timed.update(TestCompat.toasts(client), 9999);
                 check(timed.getWantedVisibility() == Toast.Visibility.SHOW, "native 2x duration");
-                timed.update(client.gui.toastManager(), 10001);
+                timed.update(TestCompat.toasts(client), 10001);
                 check(timed.getWantedVisibility() == Toast.Visibility.HIDE, "native duration expires");
             });
             context.waitTicks(15);

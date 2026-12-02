@@ -44,7 +44,7 @@ final class MenuGameTest {
         context.clickScreenButton("gui.done");
         context.runOnClient(client -> check(Compat.screen(client) == title, "title M Done preserves exact parent"));
         context.runOnClient(client -> {
-            KeyMapping.get("key.whostoppedthemusic.open").setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_N));
+            KeyMapping.get("key.whostoppedthemusic.open").setKey(TestCompat.key(InputConstants.KEY_N));
             KeyMapping.resetMapping();
         });
         context.getInput().pressKey(InputConstants.KEY_M);
@@ -54,7 +54,7 @@ final class MenuGameTest {
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.runOnClient(client -> {
             check(Compat.screen(client) == title, "rebound title key Escape preserves exact parent");
-            KeyMapping.get("key.whostoppedthemusic.open").setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_M));
+            KeyMapping.get("key.whostoppedthemusic.open").setKey(TestCompat.key(InputConstants.KEY_M));
             KeyMapping.resetMapping();
         });
         for (int[] window : new int[][]{{960, 720, 2}, {320, 240, 1}, {1280, 960, 4}}) {

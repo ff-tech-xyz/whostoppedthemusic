@@ -89,7 +89,7 @@ final class ControlsGameTest {
             client.getMusicManager().stopPlaying();
             client.options.musicToast().set(MusicToastDisplayState.PAUSE_AND_TOAST);
             client.options.notificationDisplayTime().set(2.0);
-            client.gui.toastManager().clear();
+            TestCompat.toasts(client).clear();
             Compat.setScreen(client, new MusicScreen(null, settings));
         });
         context.waitForScreen(MusicScreen.class);
@@ -98,7 +98,7 @@ final class ControlsGameTest {
         var sound = context.computeOnClient(client -> MusicDirector.get(client).current());
         context.runOnClient(client -> {
             checkSingleSongToast(client);
-            var manager = client.gui.toastManager();
+            var manager = TestCompat.toasts(client);
             var toast = nowPlayingToast(client);
             manager.showNowPlayingToast();
             check(nowPlayingToast(client) == toast, "vanilla callback reuses its dedicated toast");

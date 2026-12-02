@@ -1,0 +1,34 @@
+package xyz.pyrehaven.whostoppedthemusic;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.Arrays;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.ToastManager;
+
+/** Game names the tests use that differ between Minecraft 26.1 and 26.3 (the mod itself uses compat.Compat). */
+final class TestCompat {
+    private TestCompat() {}
+
+    /** A keyboard key. 26.3: InputConstants.Type.KEYBOARD; older: KEYSYM. */
+    static InputConstants.Key key(int keyCode) {
+        var type = Arrays.stream(InputConstants.Type.values())
+                .filter(t -> t.name().equals("KEYBOARD")).findFirst()
+                .orElseGet(() -> InputConstants.Type.valueOf("KEYSYM"));
+        return type.getOrCreate(keyCode);
+    }
+
+    /** 26.2+: TestCompat.toasts(client); 26.1: client.getToastManager(). */
+    static ToastManager toasts(Minecraft client) {
+        try {
+            return (ToastManager) client.gui.getClass().getMethod("toastManager").invoke(client.gui);
+        } catch (NoSuchMethodException newer) {
+            try {
+                return (ToastManager) Minecraft.class.getMethod("getToastManager").invoke(client);
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException(error);
+            }
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+}

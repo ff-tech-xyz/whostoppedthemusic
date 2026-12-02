@@ -72,7 +72,7 @@ final class CassetteGameTest {
                             Compat.setScreen(client, null);
                             client.options.musicToast().set(MusicToastDisplayState.PAUSE_AND_TOAST);
                             client.options.notificationDisplayTime().set(2.0);
-                            client.gui.toastManager().clear();
+                            TestCompat.toasts(client).clear();
                             director.next();
                         });
                         context.waitFor(client -> channelState(client, MusicDirector.get(client).current(), true).join());
@@ -84,7 +84,7 @@ final class CassetteGameTest {
                         context.waitFor(client -> Util.getMillis() - toastStart >= 700);
                         context.takeScreenshot(capture + "-toast");
                         context.runOnClient(client -> {
-                            client.gui.toastManager().clear();
+                            TestCompat.toasts(client).clear();
                             Compat.setScreen(client, new MusicScreen(null, WhoStoppedTheMusic.settings()));
                         });
                         context.waitFor(client -> Screens.getWidgets(Compat.screen(client)).stream().anyMatch(widget ->
