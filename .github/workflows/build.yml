@@ -64,6 +64,10 @@ jobs:
           - { minecraft: '26.1.2', fabric_api: '0.155.3+26.1.2' }
           - { minecraft: '26.1.1', fabric_api: '0.145.4+26.1.1' }
           - { minecraft: '26.1',   fabric_api: '0.145.1+26.1' }
+    env:
+      # CI machines have no sound card. OpenAL Soft's silent "null" device lets songs really
+      # play (with real timing) so the audio tests work.
+      ALSOFT_DRIVERS: 'null'
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -115,6 +119,10 @@ jobs:
           - { minecraft: '26.1.2', neoforge: '26.1.2.130' }
           - { minecraft: '26.1.1', neoforge: '26.1.1.15-beta' }
           - { minecraft: '26.1',   neoforge: '26.1.0.19-beta' }
+    env:
+      # CI machines have no sound card. OpenAL Soft's silent "null" device lets songs really
+      # play (with real timing) so the audio tests work.
+      ALSOFT_DRIVERS: 'null'
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
