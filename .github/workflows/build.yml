@@ -26,6 +26,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25.0.4+7.0.LTS'
+          # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
+          cache: gradle
       - name: Build the one jar and run unit tests
         run: ./gradlew --console=plain build :fabric:test
       - name: Check the jar links on every supported Minecraft version
@@ -49,6 +51,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         include:
           - { minecraft: '26.3',   fabric_api: '0.168.0+26.3' }
@@ -64,6 +67,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25.0.4+7.0.LTS'
+          # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
+          cache: gradle
+      - name: Download this version's dependencies (retried if rate-limited)
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew --console=plain :fabric-gametest:compileJava -PtestMinecraft=${{ matrix.minecraft }} -PtestFabricApi=${{ matrix.fabric_api }} && exit 0
+            sleep $((attempt * 30))
+          done
+          exit 1
       - name: Run the in-game tests with the one jar
         run: |
           set -euo pipefail
@@ -90,6 +102,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         include:
           - { minecraft: '26.3',   neoforge: '26.3.0.119' }
@@ -105,6 +118,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25.0.4+7.0.LTS'
+          # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
+          cache: gradle
+      - name: Download this version's dependencies (retried if rate-limited)
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew --console=plain mergedJar :neoforge-smoke:createMinecraftArtifacts -PtestNeoForge=${{ matrix.neoforge }} && exit 0
+            sleep $((attempt * 30))
+          done
+          exit 1
       - name: Start NeoForge with the one jar and run the self-test
         run: |
           set -euo pipefail
