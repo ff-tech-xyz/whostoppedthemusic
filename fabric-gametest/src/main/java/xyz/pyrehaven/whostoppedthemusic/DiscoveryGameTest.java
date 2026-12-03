@@ -121,8 +121,17 @@ final class DiscoveryGameTest {
         var defaults = new CustomDefaults(library);
         var game = library.poolEntries(Identifier.parse("minecraft:music.game"));
         var creative = defaults.special(Special.CREATIVE).config().songs();
-        check(game.size() == 32 && game.stream().mapToInt(e -> e.weight()).sum() == 37, "loaded 26.3 game is 32 files / 37 weight");
-        check(creative.size() == 38 && creative.stream().mapToInt(e -> e.weight()).sum() == 43, "creative adds six unit files, not six weight-32 files");
+        int gameWeight = game.stream().mapToInt(e -> e.weight()).sum();
+        int creativeWeight = creative.stream().mapToInt(e -> e.weight()).sum();
+        // Exact soundtrack sizes are only known for 26.3; older versions ship fewer songs.
+        if (TestCompat.isMinecraft("26.3")) {
+            check(game.size() == 32 && gameWeight == 37, "loaded 26.3 game is 32 files / 37 weight");
+            check(creative.size() == 38 && creativeWeight == 43, "creative adds six unit files, not six weight-32 files");
+        } else {
+            check(!game.isEmpty() && gameWeight >= game.size(), "loaded game music has songs with weights");
+        }
+        check(creative.size() > game.size() && creativeWeight - gameWeight == creative.size() - game.size(),
+                "creative adds unit-weight files, not files at the event's declared weight");
         check(creative.containsAll(game), "creative preserves game file weights 1/2");
         check(library.poolEntries(Identifier.parse("discovery:odds_reference")).equals(game), "loaded alias ignores declared weight 97, including after reload");
         checkOdds(sounds, Identifier.parse("minecraft:music.creative"), creative);

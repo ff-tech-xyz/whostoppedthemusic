@@ -50,8 +50,10 @@ final class CustomPlaybackGameTest {
             awaitWinner(context, swamp);
             context.runOnClient(client -> {
                 var director = MusicDirector.get(client);
-                check(director.customPlayback().catalog().entries().size() == 67, "all registry biomes cataloged");
-                check(WhoStoppedTheMusic.settings().knownBiomes().size() >= 67, "known biomes persisted");
+                // The world's own biome registry is the answer (67 on 26.3; older versions have fewer).
+                long registryBiomes = client.level.registryAccess().lookupOrThrow(Registries.BIOME).listElements().count();
+                check(director.customPlayback().catalog().entries().size() == registryBiomes, "all registry biomes cataloged");
+                check(WhoStoppedTheMusic.settings().knownBiomes().size() >= registryBiomes, "known biomes persisted");
                 check(director.customPlayback().resolution().entries().equals(director.customPlayback().defaults(swamp).config().songs()), "swamp keeps loaded default odds");
                 check(director.music(null).minDelay() == director.customPlayback().defaults(swamp).music().orElseThrow().minDelay(), "source delays retained");
                 director.next();

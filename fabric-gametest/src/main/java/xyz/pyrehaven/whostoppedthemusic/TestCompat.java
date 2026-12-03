@@ -9,6 +9,12 @@ import net.minecraft.client.gui.components.toasts.ToastManager;
 final class TestCompat {
     private TestCompat() {}
 
+    /** True when the running game is exactly this Minecraft version. */
+    static boolean isMinecraft(String version) {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft")
+                .map(mod -> mod.getMetadata().getVersion().getFriendlyString().equals(version)).orElse(false);
+    }
+
     /** A keyboard key. 26.3: InputConstants.Type.KEYBOARD; older: KEYSYM. */
     static InputConstants.Key key(int keyCode) {
         var type = Arrays.stream(InputConstants.Type.values())
