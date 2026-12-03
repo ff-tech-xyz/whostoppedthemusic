@@ -5,6 +5,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.sounds.MusicManager;
 import net.minecraft.sounds.Music;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.RandomSource;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,7 +20,9 @@ import xyz.pyrehaven.whostoppedthemusic.music.MusicDirector;
 @Mixin(MusicManager.class)
 public abstract class MusicManagerMixin implements DirectorAccess {
     @Shadow @Final private Minecraft minecraft;
+    @Shadow @Final private RandomSource random;
     @Unique private MusicDirector whostoppedthemusic$director;
+    @Unique private boolean whostoppedthemusic$stopPickedDelay;
 
     @Override
     public MusicDirector whostoppedthemusic$director() {
@@ -63,6 +66,7 @@ public abstract class MusicManagerMixin implements DirectorAccess {
     @Redirect(method = "stopPlaying()V", require = 0, at = @At(value = "FIELD",
             target = "Lnet/minecraft/client/sounds/MusicManager;gameMusicFrequency:Lnet/minecraft/client/sounds/MusicManager$MusicFrequency;"))
     private MusicManager.MusicFrequency whostoppedthemusic$stopFrequency(MusicManager manager) {
+        whostoppedthemusic$stopPickedDelay = true;
         return whostoppedthemusic$director().frequency(((MusicManagerAccessor) manager).whostoppedthemusic$frequency());
     }
 
@@ -83,6 +87,20 @@ public abstract class MusicManagerMixin implements DirectorAccess {
 
     @Inject(method = "stopPlaying()V", at = @At("HEAD"))
     private void whostoppedthemusic$stop(CallbackInfo ci) {
+        whostoppedthemusic$stopPickedDelay = false;
         whostoppedthemusic$director().stopped();
+    }
+
+    // 26.2+ picks a fresh gap before the next song when music stops (see whostoppedthemusic$stopFrequency).
+    // 26.1 keeps the old, possibly almost finished gap, so music could start again right away
+    // after a pause or mode switch. Do what 26.2+ does when the game didn't.
+    @Inject(method = "stopPlaying()V", at = @At("TAIL"))
+    private void whostoppedthemusic$stopGap(CallbackInfo ci) {
+        if (whostoppedthemusic$stopPickedDelay) return;
+        var accessor = (MusicManagerAccessor) (Object) this;
+        var director = whostoppedthemusic$director();
+        var frequency = director.frequency(accessor.whostoppedthemusic$frequency());
+        accessor.whostoppedthemusic$nextSongDelay(
+                frequency.getNextSongDelay(director.music(minecraft.getSituationalMusic()), random) + 100);
     }
 }

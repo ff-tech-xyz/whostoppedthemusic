@@ -27,9 +27,11 @@ Things that used Fabric API events now use shared mixins, so both loaders behave
 | Vanilla biomes | `VanillaRegistries.createLookup()` | same as 26.1 | `createWorldLookup()` |
 | Sound loading | `resolve(...)` | same as 26.1 | `getOrResolve(...)` + `getSoundEvent()` |
 
-`compat/Compat` looks the first five up by name once at start-up, trying the newest name first. `TrackSoundInstance` simply has both sound-loading methods, and the game calls whichever one it knows. Those methods are marked `@VersionGated` so the checker knows it's on purpose. On 26.1, `MusicManager.stopPlaying` doesn't pick the next song delay (26.2+ does), so the two hooks there are `require = 0`.
+`compat/Compat` looks the first five up by name once at start-up, trying the newest name first. `TrackSoundInstance` simply has both sound-loading methods, and the game calls whichever one it knows. Those methods are marked `@VersionGated` so the checker knows it's on purpose. On 26.1, `MusicManager.stopPlaying` doesn't pick a fresh gap before the next song (26.2+ does), so the two hooks inside it are `require = 0`, and `MusicManagerMixin` picks the gap itself the same way when the game didn't. Otherwise music could restart straight after a pause on 26.1.
 
-**How we know it works.** `tools/LinkCheck.java` reads the finished jar and lists every game class, method, field, override and mixin target it needs that's missing in a given version. `./gradlew linkCheck -PmcJars=<folder with 26.1.jar … 26.3.jar>` runs it for every supported version and fails the build on any gap. Then the real game is run on each version (see Build and verification).
+Two more traps, both handled: **key and mouse numbers** changed in 26.3 (it switched from GLFW to SDL3), so `compat/Keys` looks them up by name instead of using `InputConstants.KEY_*`; and **Mixin 0.17.4+ compiles `@Redirect` differently**, which NeoForge 26.1's MixinExtras can't read, so every project compiles mixins against Mixin 0.17.3.
+
+**How we know it works.** `tools/LinkCheck.java` reads the finished jar and lists every game class, method, field, override and mixin target it needs that's missing in a given version, every game constant the source uses whose value differs (like key numbers), and any `@Redirect` in the newer format. `./gradlew linkCheck -PmcJars=<folder with 26.1.jar … 26.3.jar>` runs it for every supported version and fails the build on any gap. Then the real game is run on each version (see Build and verification).
 
 **Adding a new Minecraft version:** bump `minecraft_version`, `neo_form_version`, `fabric_version` and `neoforge_version`, add it to `supported_minecraft` and the two ranges in `gradle.properties`, run `linkCheck`, and add any renamed method to `Compat` the same way.
 
