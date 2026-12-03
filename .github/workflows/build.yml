@@ -94,7 +94,7 @@ jobs:
             mkdir -p "$evidence"
             args=(-PtestMinecraft=${{ matrix.minecraft }} -PtestFabricApi=${{ matrix.fabric_api }})
             if [ "$selection" != default ]; then args+=("-P$selection"); fi
-            xvfb-run -a ./gradlew --console=plain :fabric-gametest:runClientGameTest "${args[@]}" 2>&1 | tee "$evidence/client.log"
+            xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ./gradlew --console=plain :fabric-gametest:runClientGameTest "${args[@]}" 2>&1 | tee "$evidence/client.log"
             cp fabric-gametest/build/evidence/client-classes.log "$evidence/classes.log"
             cp -r fabric-gametest/run/${{ matrix.minecraft }}/clientGameTest/screenshots "$evidence/" || true
           done
@@ -146,7 +146,7 @@ jobs:
         run: |
           set -euo pipefail
           # The self-test closes the game itself; the time limit only catches a hang.
-          timeout -k 30 600 xvfb-run -a ./gradlew --console=plain :neoforge-smoke:runClient -PtestNeoForge=${{ matrix.neoforge }} 2>&1 | tee neoforge.log || true
+          timeout -k 30 600 xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ./gradlew --console=plain :neoforge-smoke:runClient -PtestNeoForge=${{ matrix.neoforge }} 2>&1 | tee neoforge.log || true
           grep -q 'WSTM SELF-TEST PASSED' neoforge.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()

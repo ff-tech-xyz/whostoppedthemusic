@@ -54,8 +54,8 @@ Things that used Fabric API events now use shared mixins, so both loaders behave
 - `./gradlew build`: the installable `build/libs/whostoppedthemusic-1.3.0.jar` (Fabric + NeoForge).
 - `./gradlew :fabric:test`: JUnit tests.
 - `./gradlew linkCheck -PmcJars=<folder>`: proves the jar links on every supported version (needs the official client jars named `26.1.jar`, `26.1.1.jar`, … in that folder).
-- `xvfb-run -a ./gradlew :fabric-gametest:runClientGameTest -PtestMinecraft=26.1 -PtestFabricApi=0.145.1+26.1`: the in-game test suite on Fabric, on any version, using the finished jar. Add `-PpreviewOnly` (etc.) for one feature; the list is in `ClientSmokeGameTest.FEATURES`. Leave out the version to test 26.3.
-- `xvfb-run -a ./gradlew :neoforge-smoke:runClient -PtestNeoForge=26.1.0.19-beta`: starts NeoForge on that version with the finished jar and runs the self-test. The game closes by itself and logs `WSTM SELF-TEST PASSED` or `FAILED`.
+- `xvfb-run -a -s "-screen 0 1280x1024x24" ./gradlew :fabric-gametest:runClientGameTest -PtestMinecraft=26.1 -PtestFabricApi=0.145.1+26.1`: the in-game test suite on Fabric, on any version, using the finished jar. Add `-PpreviewOnly` (etc.) for one feature; the list is in `ClientSmokeGameTest.FEATURES`. Leave out the version to test 26.3.
+- `xvfb-run -a -s "-screen 0 1280x1024x24" ./gradlew :neoforge-smoke:runClient -PtestNeoForge=26.1.0.19-beta`: starts NeoForge on that version with the finished jar and runs the self-test. The game closes by itself and logs `WSTM SELF-TEST PASSED` or `FAILED`.
 
 Test runs live in `fabric-gametest/run/<version>/` and `neoforge-smoke/build/run/<neoforge version>/`. `-PruntimeDir=/absolute/runtime` moves the Fabric ones. Class provenance logs live under `fabric-gametest/build/evidence/`. CI builds once, runs linkCheck, then runs the client tests and the NeoForge self-test on every supported version, and keeps reports, screenshots and logs.
 
