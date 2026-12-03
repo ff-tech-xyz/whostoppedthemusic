@@ -121,7 +121,8 @@ final class MenuGameTest {
         context.runOnClient(client -> {
             var screen = Compat.screen(client);
             var tape = cassette(screen);
-            check(tape.getX() == Theme.MARGIN && tape.getBottom() == screen.height - Theme.MENU_FOOTER,
+            // At the bottom on 26.3; 26.1-26.2 have the Language button there, so the tape may sit above it.
+            check(tape.getX() == Theme.MARGIN && tape.getBottom() <= screen.height - Theme.MENU_FOOTER,
                     "bottom-left menu placement");
             check(tape.getHeight() > 34 || screen.width <= 320, "menu tape enlarged when space permits");
             for (var widget : Screens.getWidgets(screen)) {

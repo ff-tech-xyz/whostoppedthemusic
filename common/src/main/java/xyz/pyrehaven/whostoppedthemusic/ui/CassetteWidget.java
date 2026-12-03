@@ -19,8 +19,8 @@ public final class CassetteWidget extends Button {
         this(client, parent, settings, fit(parent));
     }
 
-    private CassetteWidget(Minecraft client, Screen parent, Settings settings, CassetteArtwork.Size size) {
-        super(Theme.MARGIN, parent.height - Theme.MENU_FOOTER - size.height(), size.width(), size.height(),
+    private CassetteWidget(Minecraft client, Screen parent, Settings settings, Box box) {
+        super(Theme.MARGIN, box.bottom() - box.size().height(), box.size().width(), box.size().height(),
                 Component.translatable("whostoppedthemusic.cassette.open"),
                 button -> Compat.setScreen(client, new MusicScreen(parent, settings)), DEFAULT_NARRATION);
         this.client = client;
@@ -28,34 +28,42 @@ public final class CassetteWidget extends Button {
     }
 
     /**
-     * The biggest tape left of the menu buttons that doesn't cover another button. Minecraft
-     * 26.1-26.2 put the Language button in that space (26.3 doesn't), so for each button in
-     * the way, shrink to fit beside it or below it, whichever keeps the tape bigger.
+     * The bottom edge and size of the biggest tape in the bottom-left corner, left of the
+     * menu buttons, that doesn't cover another button. Minecraft 26.1-26.2 put the Language
+     * button in that space (26.3 doesn't); for each button in the way, either shrink to fit
+     * beside it or move up to sit above it, whichever keeps the tape bigger.
      */
-    private static CassetteArtwork.Size fit(Screen parent) {
+    private record Box(int bottom, CassetteArtwork.Size size) {}
+
+    private static Box fit(Screen parent) {
         int bottom = parent.height - Theme.MENU_FOOTER;
         int width = (parent.width - Theme.MENU_BUTTON_WIDTH) / 2 - Theme.MARGIN * 2;
-        int height = Theme.CASSETTE_HEIGHT;
-        var size = CassetteArtwork.size(width, height);
+        var size = CassetteArtwork.size(width, Theme.CASSETTE_HEIGHT);
         for (int pass = 0; pass < 8; pass++) {
-            AbstractWidget blocking = null;
-            for (var child : parent.children()) {
-                if (child instanceof AbstractWidget widget && widget.visible
-                        && widget.getX() < Theme.MARGIN + size.width() && widget.getRight() > Theme.MARGIN
-                        && widget.getY() < bottom && widget.getBottom() > bottom - size.height()) {
-                    blocking = widget;
-                    break;
-                }
+            var blocking = blocking(parent, bottom, size);
+            if (blocking == null) break;
+            var beside = CassetteArtwork.size(Math.max(1, blocking.getX() - Theme.MARGIN * 2), size.height());
+            int above = blocking.getY() - Theme.GAP;
+            var aboveSize = CassetteArtwork.size(size.width(), Math.max(1, above - Theme.MARGIN));
+            if (blocking.getX() > Theme.MARGIN * 2 && beside.height() > aboveSize.height()) {
+                size = beside;
+            } else {
+                bottom = above;
+                size = aboveSize;
             }
-            if (blocking == null) return size;
-            var beside = CassetteArtwork.size(Math.max(1, blocking.getX() - Theme.MARGIN * 2), height);
-            var below = CassetteArtwork.size(width, Math.max(1, bottom - blocking.getBottom()));
-            var choice = blocking.getX() > Theme.MARGIN && beside.height() >= below.height() ? beside : below;
-            width = choice.width();
-            height = choice.height();
-            size = choice;
         }
-        return size;
+        return new Box(bottom, size);
+    }
+
+    private static AbstractWidget blocking(Screen parent, int bottom, CassetteArtwork.Size size) {
+        for (var child : parent.children()) {
+            if (child instanceof AbstractWidget widget && widget.visible
+                    && widget.getX() < Theme.MARGIN + size.width() && widget.getRight() > Theme.MARGIN
+                    && widget.getY() < bottom && widget.getBottom() > bottom - size.height()) {
+                return widget;
+            }
+        }
+        return null;
     }
 
     @Override
