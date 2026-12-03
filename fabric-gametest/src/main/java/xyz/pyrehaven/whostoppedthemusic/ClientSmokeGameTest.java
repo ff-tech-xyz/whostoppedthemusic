@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.sounds.MusicManager.MusicFrequency;
@@ -65,6 +66,18 @@ public final class ClientSmokeGameTest implements FabricClientGameTest, ClientMo
         }));
     }
 
+    private static void logKeyState(ClientGameTestContext context, String when) {
+        context.runOnClient(client -> {
+            var key = WhoStoppedTheMusic.OPEN_KEY;
+            boolean inOptions = java.util.Arrays.asList(client.options.keyMappings).contains(key);
+            LoggerFactory.getLogger("whostoppedthemusic-test").info(
+                    "M KEY {}: bound={} default={} down={} sameAsLookup={} inOptions={} screen={} level={}",
+                    when, key.saveString(), key.getDefaultKey().getName(), key.isDown(),
+                    KeyMapping.get("key.whostoppedthemusic.open") == key, inOptions,
+                    Compat.screen(client), client.level != null);
+        });
+    }
+
     @Override
     public void runTest(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
@@ -83,7 +96,10 @@ public final class ClientSmokeGameTest implements FabricClientGameTest, ClientMo
         check(Settings.load(settingsFile).firstRunDone(), "startup must finish first-run settings");
         try (var world = context.worldBuilder().create()) {
             context.waitForScreen(null);
+            logKeyState(context, "before M");
             context.getInput().pressKey(InputConstants.KEY_M);
+            context.waitTicks(2);
+            logKeyState(context, "after M");
             context.waitForScreen(MusicScreen.class);
             context.takeScreenshot("whostoppedthemusic-vanilla");
             assertWidgetsFit(context);
