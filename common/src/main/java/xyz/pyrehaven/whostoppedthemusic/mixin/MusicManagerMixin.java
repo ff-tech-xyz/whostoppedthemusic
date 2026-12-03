@@ -101,6 +101,7 @@ public abstract class MusicManagerMixin implements DirectorAccess {
         var director = whostoppedthemusic$director();
         var frequency = director.frequency(accessor.whostoppedthemusic$frequency());
         accessor.whostoppedthemusic$nextSongDelay(
-                frequency.getNextSongDelay(director.music(minecraft.getSituationalMusic()), random) + 100);
+                ((MusicFrequencyInvoker) (Object) frequency).whostoppedthemusic$nextSongDelay(
+                        director.music(minecraft.getSituationalMusic()), random) + 100);
     }
 }
