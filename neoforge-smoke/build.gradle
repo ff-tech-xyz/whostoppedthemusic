@@ -39,5 +39,9 @@ tasks.named('runClient') {
         project.delete(mods)
         mods.mkdirs()
         project.copy { from(mergedJar.get().archiveFile); into(mods) }
+        // Skip Minecraft's first-launch accessibility screen so the title screen appears.
+        def options = new File(gameDir, 'options.txt')
+        if (!options.exists()) options.text = 'onboardAccessibility:false\n'
+
     }
 }

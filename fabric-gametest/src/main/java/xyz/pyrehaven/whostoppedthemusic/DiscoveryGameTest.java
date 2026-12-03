@@ -35,6 +35,7 @@ import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeGenerationSettings;
+import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.biome.BiomeSpecialEffects;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -286,7 +287,7 @@ final class DiscoveryGameTest {
                 Optional.of(Musics.createGameMusic(sound("unnamed_underwater"))));
         Registry.register(biomes, Identifier.parse("discovery:forest"), new Biome.BiomeBuilder()
                 .temperature(0.5f).downfall(0.5f).specialEffects(new BiomeSpecialEffects.Builder().waterColor(0).build())
-                .generationSettings(BiomeGenerationSettings.EMPTY).setAttribute(EnvironmentAttributes.BACKGROUND_MUSIC, background).build());
+                .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).setAttribute(EnvironmentAttributes.BACKGROUND_MUSIC, background).build());
         var dimensions = new MappedRegistry<DimensionType>(Registries.DIMENSION_TYPE, Lifecycle.stable());
         Registry.register(dimensions, Identifier.parse("discovery:dimension"), new DimensionType(base.hasFixedTime(),
                 base.hasSkyLight(), base.hasCeiling(), base.hasEnderDragonFight(), base.coordinateScale(), base.minY(),

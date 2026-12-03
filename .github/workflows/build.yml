@@ -78,6 +78,8 @@ jobs:
           java-version: '25.0.4+7.0.LTS'
           # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
           cache: gradle
+      - name: Software graphics drivers (Minecraft 26.3's renderer needs real GLX/Vulkan)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgl1-mesa-dri libglx-mesa0 libegl-mesa0 mesa-vulkan-drivers
       - name: Download this version's dependencies (retried if rate-limited)
         run: |
           for attempt in 1 2 3; do
@@ -134,6 +136,8 @@ jobs:
           java-version: '25.0.4+7.0.LTS'
           # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
           cache: gradle
+      - name: Software graphics drivers (Minecraft 26.3's renderer needs real GLX/Vulkan)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgl1-mesa-dri libglx-mesa0 libegl-mesa0 mesa-vulkan-drivers
       - name: Download this version's dependencies (retried if rate-limited)
         run: |
           for attempt in 1 2 3; do

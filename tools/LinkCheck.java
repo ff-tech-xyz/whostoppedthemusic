@@ -25,6 +25,7 @@ import java.util.zip.ZipFile;
  *   NOT IMPLEMENTED  the target version has an abstract method the mod's class doesn't provide
  *   MIXIN ...        a mixin target, @Shadow/@Accessor/@Invoker member, injected method or
  *                    @At target that isn't in the target version
+ *   MIXIN FORMAT     a @Redirect compiled in a form older loaders' MixinExtras can't read
  *   CONSTANT CHANGED the mod's source uses a game constant (e.g. InputConstants.KEY_M) whose
  *                    value differs in the target version. Java copies constants into the jar
  *                    as plain values, so the jar would use the wrong value there.
@@ -303,6 +304,12 @@ public final class LinkCheck {
                 var inv = annotatedMember(attrs, "org/spongepowered/asm/mixin/gen/Invoker");
                 if (inv != null && !target.hasMethod(t, stringValue(inv, "value"), desc, mod))
                     problems.add("MIXIN INVOKER   " + simple(t) + "." + stringValue(inv, "value") + desc + "  (" + where + ")");
+                var redirect = annotatedMember(attrs, "org/spongepowered/asm/mixin/injection/Redirect");
+                if (redirect != null)
+                    for (var el : redirect.elements())
+                        if (el.name().equalsString("at") && el.value() instanceof AnnotationValue.OfArray)
+                            problems.add("MIXIN FORMAT    " + where + "." + name + ": @Redirect 'at' was compiled as an array (Mixin 0.17.4+);"
+                                    + " NeoForge 26.1's MixinExtras 0.5.3 crashes on it. Compile against Mixin 0.17.3.");
                 for (String inj : List.of("Inject", "Redirect", "ModifyArg", "ModifyVariable", "ModifyConstant")) {
                     var a = annotatedMember(attrs, "org/spongepowered/asm/mixin/injection/" + inj);
                     if (a != null) checkInjector(t, tm, a, where + "." + name);
