@@ -1,0 +1,79 @@
+plugins {
+    id 'net.fabricmc.fabric-loom'
+}
+
+// The merged jar needs both loader projects set up first.
+evaluationDependsOn(':fabric')
+evaluationDependsOn(':neoforge')
+
+// This project is only the test mod. It never compiles Who Stopped The Music itself: it runs
+// the finished merged jar (the file players install) on whichever Minecraft version is picked.
+def testMinecraft = providers.gradleProperty('testMinecraft').getOrElse(minecraft_version)
+def testFabricApi = providers.gradleProperty('testFabricApi').getOrElse(fabric_version)
+def testLoader = providers.gradleProperty('testLoader').getOrElse(fabric_loader_version)
+def runtimeDir = file(providers.gradleProperty('runtimeDir').getOrElse(projectDir.path))
+def evidenceDir = layout.buildDirectory.dir('evidence').get().asFile
+def mergedJar = rootProject.tasks.named('mergedJar')
+
+base {
+    archivesName = "${mod_id}-gametest"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = java_version as int
+}
+
+repositories {
+    mavenCentral()
+}
+
+loom {
+    clientOnlyMinecraftJar()
+}
+
+fabricApi {
+    configureTests {
+        createSourceSet = false
+        modId = 'whostoppedthemusic-test'
+        enableGameTests = false
+        enableClientGameTests = true
+    }
+}
+
+loom.runs.configureEach {
+    runDirectory.set(new File(runtimeDir, "run/${testMinecraft}/${name}"))
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${testMinecraft}"
+    implementation "net.fabricmc:fabric-loader:${testLoader}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${testFabricApi}"
+    compileOnly files(mergedJar.flatMap { it.archiveFile })
+    compileOnly "dev.mccue:jlayer-decoder:${jlayer_version}"
+}
+
+sourceSets.main.resources.srcDir(rootProject.file('fabric/src/test/resources'))
+
+tasks.named('compileJava') { dependsOn(mergedJar) }
+
+tasks.named('runClientGameTest') {
+    dependsOn(mergedJar, tasks.named('jar'))
+    // Load the installable jar exactly as a player would, from the mods folder.
+    def modsDir = new File(runtimeDir, "run/${testMinecraft}/clientGameTest/mods")
+    doFirst {
+        project.delete(modsDir)
+        modsDir.mkdirs()
+        project.copy { from(mergedJar.get().archiveFile); into(modsDir) }
+        evidenceDir.mkdirs()
+    }
+    jvmArgs "-Xlog:class+load=info:file=${new File(evidenceDir, 'client-classes.log')}"
+    systemProperty 'fabric.client.gametest.modid', 'whostoppedthemusic-test'
+    ['transportOnly', 'basicOnly', 'basicUiOnly', 'discoveryOnly', 'customOnly', 'customUiOnly', 'biomeUiOnly',
+     'toggleOnly', 'previewOnly', 'controlsOnly', 'artworkOnly', 'menuOnly', 'ownSongsOnly', 'addSongsOnly'].each {
+        systemProperty "whostoppedthemusic.${it}", project.hasProperty(it)
+    }
+}

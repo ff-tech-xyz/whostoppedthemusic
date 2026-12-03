@@ -1,0 +1,56 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.fabricmc.fabric-loom'
+}
+
+loom {
+    clientOnlyMinecraftJar()
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    implementation "dev.mccue:jlayer-decoder:${jlayer_version}"
+    include "dev.mccue:jlayer-decoder:${jlayer_version}"
+    testImplementation "net.fabricmc:fabric-loader-junit:${fabric_loader_version}"
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    failOnNoDiscoveredTests = true
+    def testTemp = new File(layout.buildDirectory.get().asFile, 'test-temp')
+    workingDir testTemp
+    systemProperty 'java.io.tmpdir', testTemp.absolutePath
+    doFirst { testTemp.mkdirs() }
+}
+
+def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
+['apiElements', 'runtimeElements', 'includeInternal', 'modCompileClasspath'].each { variant ->
+    configurations.named(variant) {
+        attributes {
+            attribute(loaderAttribute, 'fabric')
+        }
+    }
+}
+sourceSets.configureEach {
+    [it.compileClasspathConfigurationName, it.runtimeClasspathConfigurationName].each { variant ->
+        configurations.named(variant) {
+            attributes {
+                attribute(loaderAttribute, 'fabric')
+            }
+        }
+    }
+}
+
+// Compile mixins against Mixin 0.17.3's annotation format. From 0.17.4, @Redirect's "at" is an
+// array in the compiled class, and MixinExtras 0.5.3 (bundled with NeoForge 26.1) crashes on
+// that. Newer Mixin still reads the old format, so this works everywhere. Runtime is unaffected.
+configurations.matching { it.name.endsWith('ompileClasspath') }.configureEach {
+    resolutionStrategy.force('net.fabricmc:sponge-mixin:0.17.3+mixin.0.8.7')
+}

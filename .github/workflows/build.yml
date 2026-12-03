@@ -2,7 +2,7 @@ name: Verify Who Stopped The Music
 
 on:
   push:
-    branches: ['update/1.2.0', 'main']
+    branches: ['main', 'update/**']
   pull_request:
   workflow_dispatch:
 
@@ -14,12 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  build:
+    name: Build, unit tests and link check
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: bash
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -28,34 +26,137 @@ jobs:
         with:
           distribution: temurin
           java-version: '25.0.4+7.0.LTS'
-      - name: Build the installable artifact and run unit tests
+          # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
+          cache: gradle
+      - name: Build the one jar and run unit tests (retried if rate-limited)
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew --console=plain build :fabric:test && exit 0
+            sleep $((attempt * 30))
+          done
+          exit 1
+      - name: Check the jar links on every supported Minecraft version
         run: |
           set -euo pipefail
-          ./gradlew --no-daemon clean build gametestClasses --console=plain
-          mkdir -p build/evidence
-          sha256sum build/libs/whostoppedthemusic-1.2.0.jar > build/evidence/artifact.sha256
-      - name: Exercise packaged client features
+          versions=$(grep '^supported_minecraft=' gradle.properties | cut -d= -f2 | tr ',' ' ')
+          python3 tools/download-client-jars.py "$RUNNER_TEMP/mc" $versions
+          ./gradlew --console=plain linkCheck -PmcJars="$RUNNER_TEMP/mc"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: whostoppedthemusic-${{ github.sha }}
+          path: |
+            build/libs/*.jar
+            fabric/build/reports/tests/
+
+  fabric:
+    name: Fabric ${{ matrix.minecraft }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - { minecraft: '26.3',   fabric_api: '0.168.0+26.3' }
+          - { minecraft: '26.2',   fabric_api: '0.161.0+26.2' }
+          - { minecraft: '26.1.2', fabric_api: '0.155.3+26.1.2' }
+          - { minecraft: '26.1.1', fabric_api: '0.145.4+26.1.1' }
+          - { minecraft: '26.1',   fabric_api: '0.145.1+26.1' }
+    env:
+      # CI machines have no sound card. OpenAL Soft's silent "null" device lets songs really
+      # play (with real timing) so the audio tests work.
+      ALSOFT_DRIVERS: 'null'
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '25.0.4+7.0.LTS'
+          # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
+          cache: gradle
+      - name: Software graphics drivers (Minecraft 26.3's renderer needs real GLX/Vulkan)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgl1-mesa-dri libglx-mesa0 libegl-mesa0 mesa-vulkan-drivers
+      - name: Download this version's dependencies (retried if rate-limited)
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew --console=plain :fabric-gametest:compileJava -PtestMinecraft=${{ matrix.minecraft }} -PtestFabricApi=${{ matrix.fabric_api }} && exit 0
+            sleep $((attempt * 30))
+          done
+          exit 1
+      - name: Run the in-game tests with the one jar
+        timeout-minutes: 45
         run: |
           set -euo pipefail
           for selection in default transportOnly basicOnly basicUiOnly discoveryOnly customOnly customUiOnly biomeUiOnly toggleOnly previewOnly controlsOnly artworkOnly menuOnly ownSongsOnly addSongsOnly; do
-            evidence="build/evidence/$selection"
+            evidence="evidence/$selection"
             mkdir -p "$evidence"
-            args=()
+            args=(-PtestMinecraft=${{ matrix.minecraft }} -PtestFabricApi=${{ matrix.fabric_api }})
             if [ "$selection" != default ]; then args+=("-P$selection"); fi
-            xvfb-run -a ./gradlew --no-daemon runClientGameTest "${args[@]}" --console=plain 2>&1 | tee "$evidence/client.log"
-            cp build/evidence/client-classes.log "$evidence/classes.log"
-            cp -r run/clientGameTest/screenshots "$evidence/"
-            sha256sum -c build/evidence/artifact.sha256
+            xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ./gradlew --console=plain :fabric-gametest:runClientGameTest "${args[@]}" 2>&1 | tee "$evidence/client.log"
+            cp fabric-gametest/build/evidence/client-classes.log "$evidence/classes.log"
+            cp -r fabric-gametest/run/${{ matrix.minecraft }}/clientGameTest/screenshots "$evidence/" || true
           done
-      - name: Retain the tested JAR and verification evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: whostoppedthemusic-${{ github.sha }}
-          if-no-files-found: error
+          name: fabric-${{ matrix.minecraft }}-${{ github.sha }}
+          retention-days: 14
+          path: evidence/
+
+  neoforge:
+    name: NeoForge ${{ matrix.minecraft }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - { minecraft: '26.3',   neoforge: '26.3.0.119' }
+          - { minecraft: '26.2',   neoforge: '26.2.0.95' }
+          - { minecraft: '26.1.2', neoforge: '26.1.2.130' }
+          - { minecraft: '26.1.1', neoforge: '26.1.1.15-beta' }
+          - { minecraft: '26.1',   neoforge: '26.1.0.19-beta' }
+    env:
+      # CI machines have no sound card. OpenAL Soft's silent "null" device lets songs really
+      # play (with real timing) so the audio tests work.
+      ALSOFT_DRIVERS: 'null'
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '25.0.4+7.0.LTS'
+          # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
+          cache: gradle
+      - name: Software graphics drivers (Minecraft 26.3's renderer needs real GLX/Vulkan)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgl1-mesa-dri libglx-mesa0 libegl-mesa0 mesa-vulkan-drivers
+      - name: Download this version's dependencies (retried if rate-limited)
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew --console=plain mergedJar :neoforge-smoke:createMinecraftArtifacts -PtestNeoForge=${{ matrix.neoforge }} && exit 0
+            sleep $((attempt * 30))
+          done
+          exit 1
+      - name: Start NeoForge with the one jar and run the self-test
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          # The self-test closes the game itself; the time limit only catches a hang.
+          timeout -k 30 600 xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ./gradlew --console=plain :neoforge-smoke:runClient -PtestNeoForge=${{ matrix.neoforge }} 2>&1 | tee neoforge.log || true
+          grep -q 'WSTM SELF-TEST PASSED' neoforge.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: neoforge-${{ matrix.minecraft }}-${{ github.sha }}
           retention-days: 14
           path: |
-            build/libs/*.jar
-            build/test-results/test/*.xml
-            build/reports/tests/
-            build/evidence/
+            neoforge.log
+            neoforge-smoke/build/run/*/logs/

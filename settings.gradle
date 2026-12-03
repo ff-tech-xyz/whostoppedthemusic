@@ -1,12 +1,40 @@
 pluginManagement {
     repositories {
+        // Google's copy of Maven Central first: CI runners often get rate-limited by Central itself.
         maven {
-            name = 'Fabric'
-            url = 'https://maven.fabricmc.net/'
+            name = 'MavenCentralMirror'
+            url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
         }
-        mavenCentral()
         gradlePluginPortal()
+        mavenCentral()
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'Fabric'
+                    url = uri('https://maven.fabricmc.net')
+                }
+            }
+            filter {
+                includeGroupAndSubgroups('net.fabricmc')
+            }
+        }
     }
 }
 
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 rootProject.name = 'whostoppedthemusic'
+includeBuild('build-logic')
+include('common')
+include('fabric')
+include('neoforge')
+
+// In-game tests that run the finished one-jar build on any supported Minecraft version:
+//   ./gradlew :fabric-gametest:runClientGameTest -PtestMinecraft=26.1 -PtestFabricApi=0.145.1+26.1
+include('fabric-gametest')
+
+// NeoForge start-up self-test of the merged jar on any supported version:
+//   ./gradlew :neoforge-smoke:runClient -PtestNeoForge=26.1.0.19-beta
+include('neoforge-smoke')

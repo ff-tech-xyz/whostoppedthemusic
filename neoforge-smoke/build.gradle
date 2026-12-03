@@ -1,0 +1,47 @@
+plugins {
+    id 'net.neoforged.moddev'
+}
+
+// The merged jar needs both loader projects set up first.
+evaluationDependsOn(':fabric')
+evaluationDependsOn(':neoforge')
+
+// Starts NeoForge on any supported Minecraft version with the finished merged jar in the
+// mods folder (exactly what players install) and runs the mod's built-in self-test:
+//   ./gradlew :neoforge-smoke:runClient -PtestNeoForge=26.1.0.19-beta
+// The game closes by itself; check the log for "WSTM SELF-TEST PASSED".
+def testNeoForge = providers.gradleProperty('testNeoForge').getOrElse(neoforge_version)
+def mergedJar = rootProject.tasks.named('mergedJar')
+def gameDir = layout.buildDirectory.dir("run/${testNeoForge}").get().asFile
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+}
+
+neoForge {
+    enable {
+        version = testNeoForge
+        disableRecompilation = true
+    }
+    runs {
+        client {
+            client()
+            gameDirectory = gameDir
+            systemProperty 'whostoppedthemusic.selfTest', 'true'
+        }
+    }
+}
+
+tasks.named('runClient') {
+    dependsOn(mergedJar)
+    doFirst {
+        def mods = new File(gameDir, 'mods')
+        project.delete(mods)
+        mods.mkdirs()
+        project.copy { from(mergedJar.get().archiveFile); into(mods) }
+        // Skip Minecraft's first-launch accessibility screen so the title screen appears.
+        def options = new File(gameDir, 'options.txt')
+        if (!options.exists()) options.text = 'onboardAccessibility:false\n'
+
+    }
+}

@@ -1,0 +1,54 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    enable {
+        version = neoforge_version
+        disableRecompilation = true
+    }
+    runs {
+        configureEach {
+            ideName = "NeoForge ${it.name.capitalize()} (${project.path})"
+        }
+        client {
+            client()
+            gameDirectory = project.file('runs/client')
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    jarJar(implementation("dev.mccue:jlayer-decoder:${jlayer_version}"))
+}
+
+def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
+['apiElements', 'runtimeElements'].each { variant ->
+    configurations.named(variant) {
+        attributes {
+            attribute(loaderAttribute, 'neoforge')
+        }
+    }
+}
+sourceSets.configureEach {
+    [it.compileClasspathConfigurationName, it.runtimeClasspathConfigurationName, it.getTaskName(null, 'jarJar')].each { variant ->
+        configurations.named(variant) {
+            attributes {
+                attribute(loaderAttribute, 'neoforge')
+            }
+        }
+    }
+}
+
+// Compile mixins against Mixin 0.17.3's annotation format. From 0.17.4, @Redirect's "at" is an
+// array in the compiled class, and MixinExtras 0.5.3 (bundled with NeoForge 26.1) crashes on
+// that. Newer Mixin still reads the old format, so this works everywhere. Runtime is unaffected.
+configurations.matching { it.name.endsWith('ompileClasspath') }.configureEach {
+    resolutionStrategy.force('net.fabricmc:sponge-mixin:0.17.3+mixin.0.8.7')
+}

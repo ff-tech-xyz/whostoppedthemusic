@@ -1,0 +1,28 @@
+modLoader = "javafml"
+loaderVersion = "${neoforge_loader_version_range}"
+license = "${license}"
+issueTrackerURL = "https://github.com/ff-tech-xyz/whostoppedthemusic/issues"
+
+[[mixins]]
+config = "whostoppedthemusic.mixins.json"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${version}"
+displayName = "${mod_name}"
+authors = "${mod_author}"
+displayURL = "https://pyrehaven.xyz"
+iconFile = "assets/whostoppedthemusic/icon.png"
+description = """${description}"""
+
+[[dependencies.${mod_id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge_min},)"
+side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${neoforge_minecraft_range}"
+side = "CLIENT"

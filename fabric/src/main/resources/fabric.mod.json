@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "${description}",
+  "authors": ["${mod_author}"],
+  "contact": {
+    "homepage": "https://pyrehaven.xyz",
+    "sources": "https://github.com/ff-tech-xyz/whostoppedthemusic",
+    "issues": "https://github.com/ff-tech-xyz/whostoppedthemusic/issues"
+  },
+  "license": "${license}",
+  "icon": "assets/whostoppedthemusic/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["xyz.pyrehaven.whostoppedthemusic.fabric.WhoStoppedTheMusicFabric"] },
+  "mixins": ["whostoppedthemusic.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_min}",
+    "fabric-api": "*",
+    "minecraft": "${fabric_minecraft_range}",
+    "java": ">=${java_version}"
+  }
+}
