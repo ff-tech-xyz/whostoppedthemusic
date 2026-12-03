@@ -1,6 +1,5 @@
 package xyz.pyrehaven.whostoppedthemusic.ui;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -10,6 +9,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundSource;
+import xyz.pyrehaven.whostoppedthemusic.compat.Keys;
 
 /** Vertical view of the existing vanilla Music option, not a separate volume setting. */
 public final class MusicVolumeSlider extends AbstractWidget {
@@ -44,13 +44,13 @@ public final class MusicVolumeSlider extends AbstractWidget {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        switch (event.key()) {
-            case InputConstants.KEY_UP, InputConstants.KEY_RIGHT -> set(value() + 0.05);
-            case InputConstants.KEY_DOWN, InputConstants.KEY_LEFT -> set(value() - 0.05);
-            case InputConstants.KEY_HOME -> set(0);
-            case InputConstants.KEY_END -> set(1);
-            default -> { return false; }
-        }
+        // Key numbers differ between Minecraft versions, so these are compared, not switched on.
+        int key = event.key();
+        if (key == Keys.UP || key == Keys.RIGHT) set(value() + 0.05);
+        else if (key == Keys.DOWN || key == Keys.LEFT) set(value() - 0.05);
+        else if (key == Keys.HOME) set(0);
+        else if (key == Keys.END) set(1);
+        else return false;
         return true;
     }
 

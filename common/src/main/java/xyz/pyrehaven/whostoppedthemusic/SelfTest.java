@@ -1,6 +1,5 @@
 package xyz.pyrehaven.whostoppedthemusic;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -10,6 +9,7 @@ import xyz.pyrehaven.whostoppedthemusic.music.TrackSoundInstance;
 import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
 import xyz.pyrehaven.whostoppedthemusic.ui.CassetteWidget;
 import xyz.pyrehaven.whostoppedthemusic.ui.MusicScreen;
+import xyz.pyrehaven.whostoppedthemusic.compat.Keys;
 
 /**
  * A quick start-up check for loaders without a client test framework (NeoForge).
@@ -53,7 +53,7 @@ final class SelfTest {
                     check(screen.children().stream().anyMatch(CassetteWidget.class::isInstance),
                             "cassette player is on the title screen");
                     check(Language.getInstance().has("key.whostoppedthemusic.open"), "the mod's translations are loaded");
-                    check(WhoStoppedTheMusic.screenKey(screen, new KeyEvent(InputConstants.KEY_M, 0, 0)), "M is handled on the title screen");
+                    check(WhoStoppedTheMusic.screenKey(screen, new KeyEvent(Keys.M, 0, 0)), "M is handled on the title screen");
                     step = 2;
                     waited = 0;
                 }

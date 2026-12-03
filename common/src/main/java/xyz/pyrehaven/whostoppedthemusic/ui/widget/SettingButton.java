@@ -1,6 +1,5 @@
 package xyz.pyrehaven.whostoppedthemusic.ui.widget;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -9,6 +8,7 @@ import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 import xyz.pyrehaven.whostoppedthemusic.ui.OverflowText;
 import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
+import xyz.pyrehaven.whostoppedthemusic.compat.Keys;
 
 /** Right-click offers a captured value without first invoking the left-click mutation. */
 public final class SettingButton extends Button {
@@ -37,11 +37,11 @@ public final class SettingButton extends Button {
     }
 
     @Override protected boolean isValidClickButton(MouseButtonInfo button) {
-        return button.button() == InputConstants.MOUSE_BUTTON_LEFT || button.button() == InputConstants.MOUSE_BUTTON_RIGHT;
+        return button.button() == Keys.MOUSE_LEFT || button.button() == Keys.MOUSE_RIGHT;
     }
 
     @Override public void onClick(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) applyAll.run();
+        if (event.button() == Keys.MOUSE_RIGHT) applyAll.run();
         else super.onClick(event, doubleClick);
     }
 

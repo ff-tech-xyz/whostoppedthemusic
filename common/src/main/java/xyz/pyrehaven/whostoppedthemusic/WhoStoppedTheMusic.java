@@ -1,6 +1,5 @@
 package xyz.pyrehaven.whostoppedthemusic;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import java.nio.file.Path;
 import java.util.function.Consumer;
 import net.minecraft.client.KeyMapping;
@@ -21,6 +20,7 @@ import xyz.pyrehaven.whostoppedthemusic.ui.CassetteWidget;
 import xyz.pyrehaven.whostoppedthemusic.ui.MusicScreen;
 import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
 import xyz.pyrehaven.whostoppedthemusic.ui.TransportButton;
+import xyz.pyrehaven.whostoppedthemusic.compat.Keys;
 
 /**
  * Shared start-up for Fabric and NeoForge. The loader-specific classes only hand over the
@@ -35,7 +35,7 @@ public final class WhoStoppedTheMusic {
     public static final KeyMapping.Category KEY_CATEGORY =
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "music"));
     public static final KeyMapping OPEN_KEY =
-            new KeyMapping("key.whostoppedthemusic.open", InputConstants.KEY_M, KEY_CATEGORY);
+            new KeyMapping("key.whostoppedthemusic.open", Keys.M, KEY_CATEGORY);
 
     private static Settings settings;
 

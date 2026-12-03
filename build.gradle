@@ -69,7 +69,8 @@ tasks.register('linkCheck') {
             def result = providers.exec {
                 executable = launcher.get().executablePath.asFile
                 args(rootProject.file('tools/LinkCheck.java').path, '--ref', ref.path,
-                        '--target', new File(dir, "${mc}.jar").path, '--mod', jarFile.get().asFile.path)
+                        '--target', new File(dir, "${mc}.jar").path, '--mod', jarFile.get().asFile.path,
+                        '--sources', ['common', 'fabric', 'neoforge'].collect { rootProject.file("${it}/src/main/java").path }.join(','))
                 ignoreExitValue = true
             }
             println "== Minecraft ${mc}\n" + result.standardOutput.asText.get()

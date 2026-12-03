@@ -1,6 +1,5 @@
 package xyz.pyrehaven.whostoppedthemusic.ui.widget;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Locale;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
@@ -12,6 +11,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
+import xyz.pyrehaven.whostoppedthemusic.compat.Keys;
 
 /** Integer view of the focused scenario entry; Settings remains the value owner. */
 public final class WeightSlider extends AbstractWidget {
@@ -33,13 +33,13 @@ public final class WeightSlider extends AbstractWidget {
     @Override public void onClick(MouseButtonEvent event, boolean doubleClick) { setFromMouse(event.x()); }
     @Override protected void onDrag(MouseButtonEvent event, double dx, double dy) { setFromMouse(event.x()); }
     @Override public boolean keyPressed(KeyEvent event) {
-        int value = switch (event.key()) {
-            case InputConstants.KEY_LEFT, InputConstants.KEY_DOWN -> weight.getAsInt() - 1;
-            case InputConstants.KEY_RIGHT, InputConstants.KEY_UP -> weight.getAsInt() + 1;
-            case InputConstants.KEY_HOME -> 1;
-            case InputConstants.KEY_END -> 100;
-            default -> -1;
-        };
+        // Key numbers differ between Minecraft versions, so these are compared, not switched on.
+        int key = event.key();
+        int value = key == Keys.LEFT || key == Keys.DOWN ? weight.getAsInt() - 1
+                : key == Keys.RIGHT || key == Keys.UP ? weight.getAsInt() + 1
+                : key == Keys.HOME ? 1
+                : key == Keys.END ? 100
+                : -1;
         if (value == -1) return false;
         change.accept(Math.clamp(value, 1, 100));
         return true;

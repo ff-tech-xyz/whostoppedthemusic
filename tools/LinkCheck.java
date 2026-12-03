@@ -25,6 +25,10 @@ import java.util.zip.ZipFile;
  *   NOT IMPLEMENTED  the target version has an abstract method the mod's class doesn't provide
  *   MIXIN ...        a mixin target, @Shadow/@Accessor/@Invoker member, injected method or
  *                    @At target that isn't in the target version
+ *   CONSTANT CHANGED the mod's source uses a game constant (e.g. InputConstants.KEY_M) whose
+ *                    value differs in the target version. Java copies constants into the jar
+ *                    as plain values, so the jar would use the wrong value there.
+ *                    (Needs --sources <folders with the mod's .java files>.)
  *
  * Classes and methods annotated with a "VersionGated" annotation (any package) are skipped on
  * purpose: they only matter on some versions. Mixin hooks with require = 0 are optional too.
@@ -114,13 +118,14 @@ public final class LinkCheck {
     static final Set<String> problems = new TreeSet<>();
 
     public static void main(String[] args) throws Exception {
-        List<Path> refJars = List.of(), targetJars = List.of(), modJars = List.of();
+        List<Path> refJars = List.of(), targetJars = List.of(), modJars = List.of(), sources = List.of();
         for (int i = 0; i < args.length; i += 2) {
             var list = Arrays.stream(args[i + 1].split(",")).map(Path::of).toList();
             switch (args[i]) {
                 case "--ref" -> refJars = list;
                 case "--target" -> targetJars = list;
                 case "--mod" -> modJars = list;
+                case "--sources" -> sources = list;
                 default -> throw new IllegalArgumentException(args[i]);
             }
         }
@@ -134,6 +139,7 @@ public final class LinkCheck {
             if (annotated(m, "org/spongepowered/asm/mixin/Mixin")) checkMixin(cls, m);
             else checkClass(cls, m);
         }
+        checkConstants(sources);
         problems.forEach(System.out::println);
         System.out.println(problems.isEmpty() ? "OK: no problems found" : problems.size() + " problem(s)");
         System.exit(problems.isEmpty() ? 0 : 1);
@@ -213,6 +219,52 @@ public final class LinkCheck {
             for (var mm : c.methods())
                 if (mm.methodName().equalsString(name) && mm.methodType().equalsString(desc) && !mm.flags().has(AccessFlag.ABSTRACT)) return true;
         return false;
+    }
+
+    // ---------- constants copied into the jar ----------
+
+    static final java.util.regex.Pattern CONSTANT_USE =
+            java.util.regex.Pattern.compile("\\b([A-Z][A-Za-z0-9_]*)\\.([A-Z][A-Z0-9_]*)\\b");
+
+    static void checkConstants(List<Path> sources) throws IOException {
+        if (sources.isEmpty()) return;
+        // Simple class name -> game classes with that name (nested classes use their own simple name).
+        Map<String, List<String>> bySimpleName = new HashMap<>();
+        for (String cls : ref.bytes.keySet()) {
+            String simple = cls.substring(Math.max(cls.lastIndexOf('/'), cls.lastIndexOf('$')) + 1);
+            bySimpleName.computeIfAbsent(simple, k -> new ArrayList<>()).add(cls);
+        }
+        for (Path root : sources) {
+            if (!Files.isDirectory(root)) continue;
+            try (var files = Files.walk(root)) {
+                for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                    // Comments don't count (they often name the constants on purpose).
+                    String code = Files.readString(file).replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("//[^\\n]*", " ");
+                    var matcher = CONSTANT_USE.matcher(code);
+                    while (matcher.find()) {
+                        for (String cls : bySimpleName.getOrDefault(matcher.group(1), List.of())) {
+                            Object before = constant(ref, cls, matcher.group(2));
+                            if (before == null) continue;
+                            Object after = constant(target, cls, matcher.group(2));
+                            if (!before.equals(after))
+                                problems.add("CONSTANT CHANGED " + simple(cls) + "." + matcher.group(2) + " is " + before
+                                        + " when built but " + (after == null ? "missing" : after) + " here  (used in " + file.getFileName() + ")");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    static Object constant(Index idx, String cls, String field) {
+        ClassModel m = idx.get(cls);
+        if (m == null) return null;
+        for (var f : m.fields()) {
+            if (!f.fieldName().equalsString(field)) continue;
+            for (var at : f.attributes())
+                if (at instanceof java.lang.classfile.attribute.ConstantValueAttribute cv) return cv.constant().constantValue();
+        }
+        return null;
     }
 
     // ---------- mixins ----------
