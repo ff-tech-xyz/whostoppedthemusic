@@ -138,7 +138,8 @@ final class DiscoveryGameTest {
         var deck = new Deck(new Random(12));
         deck.configure(creative, true);
         var drawn = new TreeMap<String, Integer>();
-        for (int i = 0; i < 43; i++) drawn.merge(deck.next(), 1, Integer::sum);
+        // One full pass through the deck is the total weight (43 on 26.3, different on older versions).
+        for (int i = 0; i < creativeWeight; i++) drawn.merge(deck.next(), 1, Integer::sum);
         for (var entry : creative) check(drawn.get(entry.id()) == entry.weight(), "Deck keeps creative odds: " + entry.id());
 
         var registries = client.level.registryAccess();
