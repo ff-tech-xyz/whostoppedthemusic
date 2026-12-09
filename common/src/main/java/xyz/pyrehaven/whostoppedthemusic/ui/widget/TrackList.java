@@ -24,6 +24,8 @@ import xyz.pyrehaven.whostoppedthemusic.music.TrackNames;
 import xyz.pyrehaven.whostoppedthemusic.ui.CassetteArtwork;
 import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
 import xyz.pyrehaven.whostoppedthemusic.ui.TransportButton;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 public final class TrackList extends SmoothList<TrackList.Row> {
     private final Settings settings;
@@ -175,7 +177,10 @@ public final class TrackList extends SmoothList<TrackList.Row> {
                 else if (drag != null && !contains.test(songId)) drag.accept(track);
             }, supplier -> supplier.get()) {
                 private final CassetteArtwork artwork = new CassetteArtwork();
-                @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+                @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+                    extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+                }
+                @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                     if (drag != null) {
                         artwork.drawCase(graphics, this, track, contains.test(songId));
                     } else if (track == null) artwork.drawMissing(graphics, this, title);
@@ -191,8 +196,10 @@ public final class TrackList extends SmoothList<TrackList.Row> {
             }
         }
 
-        @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+        @VersionGated("26.4+") public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+            extractContent(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), hovered, Gui264.partialTicks(graphics));
+        }
+        @Override @VersionGated("26.1-26.3") public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
             if (songId == null) {
                 graphics.text(minecraft.font, title, getContentX(), getContentY() + Theme.GAP / 2,
                         drag != null ? Theme.TEXT : Theme.ORANGE, drag == null);
@@ -206,7 +213,7 @@ public final class TrackList extends SmoothList<TrackList.Row> {
                     graphics.pose().translate((float) ((1 - progress) * (1 - progress) * Theme.DRAG_WIDTH), 0);
                     if (progress == 1) insertedId = null;
                 }
-                tape.extractRenderState(graphics, mouseX, mouseY, delta);
+                Gui264.extract(tape, graphics, mouseX, mouseY, delta);
                 graphics.pose().popMatrix();
                 return;
             }
@@ -226,9 +233,9 @@ public final class TrackList extends SmoothList<TrackList.Row> {
                 play.setMessage(unavailable);
                 play.setTooltip(Tooltip.create(unavailable));
             }
-            if (remove == null) tick.extractRenderState(graphics, mouseX, mouseY, delta);
-            play.extractRenderState(graphics, mouseX, mouseY, delta);
-            tape.extractRenderState(graphics, mouseX, mouseY, delta);
+            if (remove == null) Gui264.extract(tick, graphics, mouseX, mouseY, delta);
+            Gui264.extract(play, graphics, mouseX, mouseY, delta);
+            Gui264.extract(tape, graphics, mouseX, mouseY, delta);
         }
 
         @Override public List<? extends GuiEventListener> children() { return songId == null ? List.of() : songs != null || drag != null ? List.of(tape) : remove == null ? List.of(tick, tape, play) : List.of(tape, play); }

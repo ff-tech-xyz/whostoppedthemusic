@@ -8,6 +8,8 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 public final class Theme {
     public static final int ORANGE = 0xFFE46011;
@@ -120,8 +122,10 @@ public final class Theme {
     public static Button captionButton(int x, int y, int width, Component caption, Component description, Button.OnPress action) {
         var button = new Button(x, y, width, CONTROL_HEIGHT, description, action, supplier -> supplier.get()) {
             private final OverflowText line = new OverflowText();
-            @Override
-            protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+                extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+            }
+            @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                 scenarioContents(graphics, this, caption == null ? getMessage() : caption, line, getX() + GAP, getRight() - GAP);
             }
         };
@@ -164,12 +168,12 @@ public final class Theme {
     public static void buttonFrame(GuiGraphicsExtractor graphics, Button button) {
         graphics.fill(button.getX(), button.getY(), button.getRight(), button.getBottom(), CARD);
         graphics.outline(button.getX(), button.getY(), button.getWidth(), button.getHeight(),
-                button.active && button.isHoveredOrFocused() ? GLOW : BLUE);
+                button.active && (button.isHovered() || button.isFocused()) ? GLOW : BLUE);
         graphics.fill(button.getX(), button.getY(), button.getX() + ACCENT, button.getBottom(),
                 button.active ? ORANGE : BLUE);
         graphics.fill(button.getX() + ACCENT, button.getBottom() - ACCENT, button.getRight() - BORDER,
                 button.getBottom() - BORDER, BACKGROUND);
-        if (button.active && button.isHoveredOrFocused()) graphics.fill(button.getX() + ACCENT,
+        if (button.active && (button.isHovered() || button.isFocused())) graphics.fill(button.getX() + ACCENT,
                 button.getY() + BORDER, button.getRight() - BORDER, button.getY() + ACCENT, GLOW);
     }
 }

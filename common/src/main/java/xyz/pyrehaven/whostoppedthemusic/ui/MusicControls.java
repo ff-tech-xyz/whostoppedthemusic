@@ -25,6 +25,8 @@ import xyz.pyrehaven.whostoppedthemusic.ui.custom.ApplyToAllPopup;
 import xyz.pyrehaven.whostoppedthemusic.ui.custom.ScenarioLabels;
 import xyz.pyrehaven.whostoppedthemusic.ui.widget.SettingButton;
 import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 /** Shared controls observe the director; panels own their placement. */
 public final class MusicControls {
@@ -153,7 +155,10 @@ public final class MusicControls {
         } else {
             var caption = new Button(x, tapeY, width, Theme.LINE, Component.empty(), button -> {}, supplier -> supplier.get()) {
                 private final OverflowText line = new OverflowText();
-                @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+                @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+                    extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+                }
+                @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                     var ids = scenarios.get();
                     var label = text("scenario.now", ScenarioLabels.names(ids));
                     if (!ids.isEmpty() && !ScenarioLabels.fixed(ids.getFirst())) label.append(text("scenario.priority", config(ids.getFirst()).priority()));
@@ -169,7 +174,10 @@ public final class MusicControls {
         var tape = new Button(x + (width - tapeSize.width()) / 2, tapeY, tapeSize.width(), tapeSize.height(),
                 Component.empty(), button -> {}, supplier -> supplier.get()) {
             private final CassetteArtwork artwork = new CassetteArtwork();
-            @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+                extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+            }
+            @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                 artwork.drawPlayer(graphics, this, director);
             }
         };

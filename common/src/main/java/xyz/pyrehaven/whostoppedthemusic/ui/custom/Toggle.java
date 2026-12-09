@@ -7,6 +7,8 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import xyz.pyrehaven.whostoppedthemusic.ui.OverflowText;
 import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 /** One live pill toggle for scenario rows and editor settings. */
 public final class Toggle extends Button {
@@ -26,7 +28,10 @@ public final class Toggle extends Button {
         this.value = value;
     }
 
-    @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+        extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+    }
+    @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         boolean on = value.getAsBoolean();
         var description = Component.translatable("whostoppedthemusic.setting_state", label,
                 Component.translatable(on ? "options.on" : "options.off"));
@@ -35,6 +40,6 @@ public final class Toggle extends Button {
         if (getWidth() > Theme.TOGGLE_WIDTH) {
             Theme.scenarioContents(graphics, this, caption, line, getX() + Theme.GAP, getRight() - Theme.TOGGLE_WIDTH - Theme.GAP);
         }
-        Theme.toggle(graphics, getRight() - Theme.TOGGLE_WIDTH, getY() + (getHeight() - Theme.TOGGLE_HEIGHT) / 2, on, isHoveredOrFocused());
+        Theme.toggle(graphics, getRight() - Theme.TOGGLE_WIDTH, getY() + (getHeight() - Theme.TOGGLE_HEIGHT) / 2, on, isHovered() || isFocused());
     }
 }

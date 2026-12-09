@@ -2,6 +2,7 @@ package xyz.pyrehaven.whostoppedthemusic.ui.custom;
 
 import static xyz.pyrehaven.whostoppedthemusic.ui.Theme.text;
 
+import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,9 +30,13 @@ import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
 import xyz.pyrehaven.whostoppedthemusic.ui.widget.TrackList;
 import xyz.pyrehaven.whostoppedthemusic.ui.widget.WeightSlider;
 import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 /** One editor for biomes and specials; all mutations go through Settings. */
 public final class ScenarioScreen extends Screen {
+    // super.extractRenderState: its arguments changed in Minecraft 26.4 (see Gui264).
+    private static final Gui264.SuperCall SUPER_RENDER = Gui264.superCall(MethodHandles.lookup(), Screen.class, "extractRenderState");
     private final Screen parent;
     private final Settings settings;
     private final ScenarioId scenario;
@@ -49,7 +54,10 @@ public final class ScenarioScreen extends Screen {
     private final Button heldTape = new Button(0, 0, Theme.DRAG_WIDTH, Theme.DRAG_HEIGHT, Component.empty(),
             button -> {}, supplier -> supplier.get()) {
         private final CassetteArtwork artwork = new CassetteArtwork();
-        @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+            extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+        }
+        @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
             artwork.drawLoose(graphics, this, dragging);
         }
     };
@@ -218,7 +226,10 @@ public final class ScenarioScreen extends Screen {
         return super.mouseReleased(event);
     }
 
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    @VersionGated("26.4+") public void extractBackground(GuiGraphicsExtractor graphics) {
+        extractBackground(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+    }
+    @Override @VersionGated("26.1-26.3") public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, width, height, Theme.BACKGROUND);
         Theme.panel(graphics, left, contentWidth, height);
         var label = title.copy().append("  (").append(description()).append(")");
@@ -231,7 +242,10 @@ public final class ScenarioScreen extends Screen {
                 mouseX >= rightX && mouseX < rightX + columnWidth && mouseY >= bodyY && mouseY < bodyY + Theme.LINE);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    @VersionGated("26.4+") public void extractRenderState(GuiGraphicsExtractor graphics) {
+        extractRenderState(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+    }
+    @Override @VersionGated("26.1-26.3") public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         controls.updateSettings();
         if (priority != null) {
             priority.setMessage(text(priority.getWidth() < Theme.PRIORITY_LABEL_WIDTH ? "priority_short" : "priority", config().priority()));
@@ -248,7 +262,7 @@ public final class ScenarioScreen extends Screen {
         }
         weight.active = remove.active = focused() != null;
         preview.active = focusedTrack() != null;
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        SUPER_RENDER.invoke(this, graphics, mouseX, mouseY, delta);
         var selected = focused();
         if (selected != null) {
             probability.draw(graphics, font, weight.getMessage(),
@@ -258,7 +272,7 @@ public final class ScenarioScreen extends Screen {
             if (songs.isMouseOver(mouseX, mouseY)) graphics.outline(songs.getX(), songs.getY(), songs.getWidth(), songs.getHeight(), Theme.GLOW);
             heldTape.setPosition(Math.clamp(mouseX - Theme.DRAG_WIDTH / 2, Theme.MARGIN, width - Theme.DRAG_WIDTH - Theme.MARGIN),
                     Math.clamp(mouseY - Theme.DRAG_HEIGHT / 2, Theme.MARGIN, height - Theme.DRAG_HEIGHT - Theme.MARGIN));
-            heldTape.extractRenderState(graphics, -1, -1, delta);
+            Gui264.extractWithoutMouse(heldTape, graphics, delta);
         }
     }
 
@@ -300,7 +314,10 @@ public final class ScenarioScreen extends Screen {
             addRenderableWidget(Theme.button(width / 2 - Theme.DONE_WIDTH / 2, height - Theme.MARGIN - Theme.CONTROL_HEIGHT,
                     Theme.DONE_WIDTH, Component.translatable("gui.cancel"), button -> onClose()));
         }
-        @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        @VersionGated("26.4+") public void extractBackground(GuiGraphicsExtractor graphics) {
+            extractBackground(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+        }
+        @Override @VersionGated("26.1-26.3") public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
             graphics.fill(0, 0, width, height, Theme.CARD);
             graphics.text(font, title, Theme.MARGIN, Theme.MARGIN, Theme.TEXT, false);
         }

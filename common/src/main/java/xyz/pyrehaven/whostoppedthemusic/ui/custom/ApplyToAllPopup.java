@@ -7,6 +7,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
 import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 /** Modal confirmation shared by main and editor settings; only Yes runs the captured action. */
 public final class ApplyToAllPopup extends Screen {
@@ -40,8 +42,11 @@ public final class ApplyToAllPopup extends Screen {
                 Component.translatable("gui.no"), button -> onClose()));
     }
 
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        parent.extractRenderState(graphics, -1, -1, delta);
+    @VersionGated("26.4+") public void extractBackground(GuiGraphicsExtractor graphics) {
+        extractBackground(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+    }
+    @Override @VersionGated("26.1-26.3") public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        Gui264.extractWithoutMouse(parent, graphics, delta);
         graphics.fill(x, y, x + popupWidth, y + Theme.POPUP_HEIGHT, Theme.BLUE);
         graphics.outline(x, y, popupWidth, Theme.POPUP_HEIGHT, Theme.ORANGE);
         graphics.text(font, title, x + Theme.GAP, y + Theme.GAP, Theme.TEXT, false);
