@@ -1,6 +1,6 @@
 """Downloads Mojang's official client jars for linkCheck.
 
-Usage: python3 tools/download-client-jars.py <folder> 26.1 26.1.1 26.1.2 26.2 26.3
+Usage: python3 tools/download-client-jars.py <folder> 26.1 26.1.1 26.1.2 26.2 26.3 26.4
 Saves <folder>/<version>.jar for each version.
 """
 import json

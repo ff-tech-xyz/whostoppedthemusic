@@ -1,6 +1,6 @@
 # Who Stopped The Music architecture
 
-Client-only mod for Fabric and NeoForge, Minecraft 26.1 to 26.3, Java 25. One jar covers every loader and version. See [configuration](CONFIGURATION.md) for player controls, scenario defaults and the JSON schema.
+Client-only mod for Fabric and NeoForge, Minecraft 26.1 to 26.4, Java 25. One jar covers every loader and version. See [configuration](CONFIGURATION.md) for player controls, scenario defaults and the JSON schema.
 
 ## One jar, two loaders, five versions
 
@@ -27,11 +27,23 @@ Things that used Fabric API events now use shared mixins, so both loaders behave
 | Vanilla biomes | `VanillaRegistries.createLookup()` | same as 26.1 | `createWorldLookup()` |
 | Sound loading | `resolve(...)` | same as 26.1 | `getOrResolve(...)` + `getSoundEvent()` |
 
-`compat/Compat` looks the first five up by name once at start-up, trying the newest name first. `TrackSoundInstance` simply has both sound-loading methods, and the game calls whichever one it knows. Those methods are marked `@VersionGated` so the checker knows it's on purpose. On 26.1, `MusicManager.stopPlaying` doesn't pick a fresh gap before the next song (26.2+ does), so the two hooks inside it are `require = 0`, and `MusicManagerMixin` picks the gap itself the same way when the game didn't. Otherwise music could restart straight after a pause on 26.1.
+26.4 changed a few more (26.1–26.3 all use the old form):
+
+| Thing | 26.1–26.3 | 26.4 |
+|---|---|---|
+| GUI drawing | `extractRenderState(g, mouseX, mouseY, partialTick)` etc. | `extractRenderState(g)`; mouse and tick come from `g.mouseX()`, `g.mouseY()`, `g.partialTicks()` |
+| Widget visibility | public field `widget.visible` | protected; `isVisible()` / `setVisible(...)` |
+| Hover or focus | `isHoveredOrFocused()` | gone; the mod uses `isHovered() \|\| isFocused()` everywhere |
+| Styled text walk | `component.visit(consumer, style)` | `visitUnbounded(consumer, style)` |
+| Empty sound event set | `new WeighedSoundEvents(id, subtitleKey)` | `new WeighedSoundEvents(subtitle)` |
+| Key event | `new KeyEvent(key, scancode, modifiers)` | `new KeyEvent(key, scancode, modifiers, repeat)` |
+
+`compat/Compat` looks the renamed methods up by name once at start-up, trying the newest name first.
+For GUI drawing, every widget and screen keeps its 26.3-style draw method (`@VersionGated("26.1-26.3")`) and gets a 26.4-style twin (`@VersionGated("26.4+")`) that calls it with the values from `compat/Gui264`. Draw calls into the game's own methods (`super.extractRenderState`, another widget) go through `Gui264` too, so the jar never names a draw method one of the versions lacks. `TrackSoundInstance` simply has both sound-loading methods, and the game calls whichever one it knows. Those methods are marked `@VersionGated` so the checker knows it's on purpose. On 26.1, `MusicManager.stopPlaying` doesn't pick a fresh gap before the next song (26.2+ does), so the two hooks inside it are `require = 0`, and `MusicManagerMixin` picks the gap itself the same way when the game didn't. Otherwise music could restart straight after a pause on 26.1.
 
 Two more traps, both handled: **key and mouse numbers** changed in 26.3 (it switched from GLFW to SDL3), so `compat/Keys` looks them up by name instead of using `InputConstants.KEY_*`; and **Mixin 0.17.4+ compiles `@Redirect` differently**, which NeoForge 26.1's MixinExtras can't read, so every project compiles mixins against Mixin 0.17.3.
 
-**How we know it works.** `tools/LinkCheck.java` reads the finished jar and lists every game class, method, field, override and mixin target it needs that's missing in a given version, every game constant the source uses whose value differs (like key numbers), and any `@Redirect` in the newer format. `./gradlew linkCheck -PmcJars=<folder with 26.1.jar … 26.3.jar>` runs it for every supported version and fails the build on any gap. Then the real game is run on each version (see Build and verification).
+**How we know it works.** `tools/LinkCheck.java` reads the finished jar and lists every game class, method, field, override and mixin target it needs that's missing in a given version, every game method or field it uses that became protected/private, every override of a method that became final, every game constant the source uses whose value differs (like key numbers), and any `@Redirect` in the newer format. `./gradlew linkCheck -PmcJars=<folder with 26.1.jar … 26.4.jar>` runs it for every supported version and fails the build on any gap. Then the real game is run on each version (see Build and verification).
 
 **Adding a new Minecraft version:** bump `minecraft_version`, `neo_form_version`, `fabric_version` and `neoforge_version`, add it to `supported_minecraft` and the two ranges in `gradle.properties`, run `linkCheck`, and add any renamed method to `Compat` the same way.
 
@@ -56,7 +68,7 @@ Two more traps, both handled: **key and mouse numbers** changed in 26.3 (it swit
 - `./gradlew build`: the installable `build/libs/whostoppedthemusic-1.3.0.jar` (Fabric + NeoForge).
 - `./gradlew :fabric:test`: JUnit tests.
 - `./gradlew linkCheck -PmcJars=<folder>`: proves the jar links on every supported version (needs the official client jars named `26.1.jar`, `26.1.1.jar`, … in that folder).
-- `xvfb-run -a -s "-screen 0 1280x1024x24" ./gradlew :fabric-gametest:runClientGameTest -PtestMinecraft=26.1 -PtestFabricApi=0.145.1+26.1`: the in-game test suite on Fabric, on any version, using the finished jar. Add `-PpreviewOnly` (etc.) for one feature; the list is in `ClientSmokeGameTest.FEATURES`. Leave out the version to test 26.3.
+- `xvfb-run -a -s "-screen 0 1280x1024x24" ./gradlew :fabric-gametest:runClientGameTest -PtestMinecraft=26.1 -PtestFabricApi=0.145.1+26.1`: the in-game test suite on Fabric, on any version, using the finished jar. Add `-PpreviewOnly` (etc.) for one feature; the list is in `ClientSmokeGameTest.FEATURES`. Leave out the version to test 26.3. For 26.4 add `-PtestLoader=0.20.1` (its Fabric API needs Loader 0.20+).
 - `xvfb-run -a -s "-screen 0 1280x1024x24" ./gradlew :neoforge-smoke:runClient -PtestNeoForge=26.1.0.19-beta`: starts NeoForge on that version with the finished jar and runs the self-test. The game closes by itself and logs `WSTM SELF-TEST PASSED` or `FAILED`.
 
 Test runs live in `fabric-gametest/run/<version>/` and `neoforge-smoke/build/run/<neoforge version>/`. `-PruntimeDir=/absolute/runtime` moves the Fabric ones. Class provenance logs live under `fabric-gametest/build/evidence/`. CI builds once, runs linkCheck, then runs the client tests and the NeoForge self-test on every supported version, and keeps reports, screenshots and logs.

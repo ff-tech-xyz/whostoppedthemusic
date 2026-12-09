@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Also runs on **Minecraft 26.4** (Fabric and NeoForge): the same jar now covers 26.1 to 26.4.
+
 ## 1.3.0 — 2026-12-02
 
 - One jar for **Fabric and NeoForge**, built the same way as 3rdVive.
