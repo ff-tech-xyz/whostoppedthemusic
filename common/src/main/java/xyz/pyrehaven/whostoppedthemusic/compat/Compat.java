@@ -8,6 +8,7 @@ import java.util.Optional;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -105,7 +106,34 @@ public final class Compat {
                     MethodType.methodType(void.class, int.class, int.class, int.class, boolean.class)), 3, false),
             () -> LOOKUP.findConstructor(KeyEvent.class, MethodType.methodType(void.class, int.class, int.class, int.class)));
 
+    // (AbstractWidget) -> boolean   26.4: widget.isVisible()   26.1–26.3: the public field widget.visible
+    // (26.4 made the field protected, so reading it from another class fails there.)
+    private static final MethodHandle VISIBLE = first("visible", MethodType.methodType(boolean.class, AbstractWidget.class),
+            () -> LOOKUP.findVirtual(AbstractWidget.class, "isVisible", MethodType.methodType(boolean.class)),
+            () -> LOOKUP.findGetter(AbstractWidget.class, "visible", boolean.class));
+
+    // (AbstractWidget, boolean) -> void   26.4: widget.setVisible(v)   26.1–26.3: widget.visible = v
+    private static final MethodHandle SET_VISIBLE = first("set_visible", MethodType.methodType(void.class, AbstractWidget.class, boolean.class),
+            () -> LOOKUP.findVirtual(AbstractWidget.class, "setVisible", MethodType.methodType(void.class, boolean.class)),
+            () -> LOOKUP.findSetter(AbstractWidget.class, "visible", boolean.class));
+
     private Compat() {}
+
+    public static boolean visible(AbstractWidget widget) {
+        try {
+            return (boolean) VISIBLE.invokeExact(widget);
+        } catch (Throwable error) {
+            throw rethrow(error);
+        }
+    }
+
+    public static void setVisible(AbstractWidget widget, boolean visible) {
+        try {
+            SET_VISIBLE.invokeExact(widget, visible);
+        } catch (Throwable error) {
+            throw rethrow(error);
+        }
+    }
 
     /** Walks the text piece by piece with each piece's style (no length limit). */
     @SuppressWarnings("unchecked")

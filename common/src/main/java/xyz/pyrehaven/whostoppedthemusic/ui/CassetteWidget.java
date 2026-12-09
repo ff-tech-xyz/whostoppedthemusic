@@ -59,7 +59,7 @@ public final class CassetteWidget extends Button {
 
     private static AbstractWidget blocking(Screen parent, int bottom, CassetteArtwork.Size size) {
         for (var child : parent.children()) {
-            if (child instanceof AbstractWidget widget && widget.visible
+            if (child instanceof AbstractWidget widget && Compat.visible(widget)
                     && widget.getX() < Theme.MARGIN + size.width() && widget.getRight() > Theme.MARGIN
                     && widget.getY() < bottom && widget.getBottom() > bottom - size.height()) {
                 return widget;

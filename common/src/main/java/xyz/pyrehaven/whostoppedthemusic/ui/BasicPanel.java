@@ -13,6 +13,7 @@ import xyz.pyrehaven.whostoppedthemusic.Settings;
 import xyz.pyrehaven.whostoppedthemusic.WhoStoppedTheMusic;
 import xyz.pyrehaven.whostoppedthemusic.music.MusicDirector;
 import xyz.pyrehaven.whostoppedthemusic.ui.widget.TrackList;
+import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
 
 public final class BasicPanel {
     private final Minecraft client;
@@ -83,9 +84,13 @@ public final class BasicPanel {
     public void refreshSongs() { list.filter(search.getValue()); }
 
     private void updateBrowserVisibility() {
-        search.visible = search.active = !collapsed;
-        list.visible = list.active = !collapsed;
-        all.visible = all.active = none.visible = none.active = !collapsed && search.getValue().isBlank();
+        search.active = !collapsed;
+        list.active = !collapsed;
+        all.active = none.active = !collapsed && search.getValue().isBlank();
+        Compat.setVisible(search, search.active);
+        Compat.setVisible(list, list.active);
+        Compat.setVisible(all, all.active);
+        Compat.setVisible(none, none.active);
     }
 
     private void setAll(boolean ticked) {
