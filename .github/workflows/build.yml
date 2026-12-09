@@ -59,6 +59,8 @@ jobs:
       max-parallel: 3
       matrix:
         include:
+          # Fabric API for 26.4 needs Fabric Loader 0.20+ (older rows use the project's loader).
+          - { minecraft: '26.4',   fabric_api: '0.169.2+26.4', loader: '0.20.1' }
           - { minecraft: '26.3',   fabric_api: '0.168.0+26.3' }
           - { minecraft: '26.2',   fabric_api: '0.161.0+26.2' }
           - { minecraft: '26.1.2', fabric_api: '0.155.3+26.1.2' }
@@ -83,7 +85,7 @@ jobs:
       - name: Download this version's dependencies (retried if rate-limited)
         run: |
           for attempt in 1 2 3; do
-            ./gradlew --console=plain :fabric-gametest:compileJava -PtestMinecraft=${{ matrix.minecraft }} -PtestFabricApi=${{ matrix.fabric_api }} && exit 0
+            ./gradlew --console=plain :fabric-gametest:compileJava -PtestMinecraft=${{ matrix.minecraft }} -PtestFabricApi=${{ matrix.fabric_api }} ${{ matrix.loader && format('-PtestLoader={0}', matrix.loader) || '' }} && exit 0
             sleep $((attempt * 30))
           done
           exit 1
@@ -95,6 +97,7 @@ jobs:
             evidence="evidence/$selection"
             mkdir -p "$evidence"
             args=(-PtestMinecraft=${{ matrix.minecraft }} -PtestFabricApi=${{ matrix.fabric_api }})
+            if [ -n "${{ matrix.loader }}" ]; then args+=("-PtestLoader=${{ matrix.loader }}"); fi
             if [ "$selection" != default ]; then args+=("-P$selection"); fi
             xvfb-run -a -s "-screen 0 1280x1024x24 +extension GLX" ./gradlew --console=plain :fabric-gametest:runClientGameTest "${args[@]}" 2>&1 | tee "$evidence/client.log"
             cp fabric-gametest/build/evidence/client-classes.log "$evidence/classes.log"
@@ -117,6 +120,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
+          - { minecraft: '26.4',   neoforge: '26.4.0.0-beta' }
           - { minecraft: '26.3',   neoforge: '26.3.0.119' }
           - { minecraft: '26.2',   neoforge: '26.2.0.95' }
           - { minecraft: '26.1.2', neoforge: '26.1.2.130' }
