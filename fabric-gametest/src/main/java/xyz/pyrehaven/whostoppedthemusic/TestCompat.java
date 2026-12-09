@@ -4,7 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.toasts.ToastManager;
+import net.minecraft.network.chat.Component;
 
 /** Game names the tests use that differ between Minecraft 26.1 and 26.4 (the mod itself uses compat.Compat). */
 final class TestCompat {
@@ -39,7 +41,26 @@ final class TestCompat {
         }
     }
 
-    /** 26.2+: TestCompat.toasts(client); 26.1: client.getToastManager(). */
+    /** A simple tooltip's text. 26.4: the one entry of the private list "messages"; older: the private field "message". */
+    static Component tooltipMessage(Tooltip tooltip) {
+        try {
+            try {
+                var messages = Tooltip.class.getDeclaredField("messages");
+                messages.setAccessible(true);
+                var list = (java.util.List<?>) messages.get(tooltip);
+                if (list.size() != 1) throw new AssertionError("expected one tooltip line, got " + list);
+                return (Component) list.getFirst();
+            } catch (NoSuchFieldException older) {
+                var message = Tooltip.class.getDeclaredField("message");
+                message.setAccessible(true);
+                return (Component) message.get(tooltip);
+            }
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+        /** 26.2+: TestCompat.toasts(client); 26.1: client.getToastManager(). */
     static ToastManager toasts(Minecraft client) {
         try {
             return (ToastManager) client.gui.getClass().getMethod("toastManager").invoke(client.gui);
