@@ -84,7 +84,7 @@ final class BasicGameTest {
         var none = namedWidget(context, "Deselect All");
         context.runOnClient(client -> {
             searchBox(Compat.screen(client)).setValue("  C418  ");
-            check(!all.visible && !all.active && !none.visible && !none.active, "search hides and disables both bulk controls");
+            check(!TestCompat.visible(all) && !all.active && !TestCompat.visible(none) && !none.active, "search hides and disables both bulk controls");
             int count = MusicDirector.get(client).selected().size();
             ((Button) none).onPress(null);
             check(MusicDirector.get(client).selected().size() == count, "bulk action guarded while searching");
@@ -146,13 +146,13 @@ final class BasicGameTest {
             check(searchBox(Compat.screen(client)).getValue().equals("C418"), "resize preserves query");
             check(Math.abs(list.scrollAmount() / list.children().getFirst().getHeight() - 1) < 0.05, "resize preserves relative song position");
             check(WhoStoppedTheMusic.settings().ticked("minecraft:music/game/sweden") != ticked, "resize preserves selection");
-            check(!all.visible && !all.active && !none.visible && !none.active, "resized search bulk controls stay disabled");
+            check(!TestCompat.visible(all) && !all.active && !TestCompat.visible(none) && !none.active, "resized search bulk controls stay disabled");
         });
         context.getInput().setCursorPos(0, 0);
         context.takeScreenshot("basic-ui-small-search");
         context.runOnClient(client -> searchBox(Compat.screen(client)).setValue("   "));
         context.waitTicks(2);
-        context.runOnClient(client -> check(all.visible && all.active && none.visible && none.active, "blank query restores bulk controls below list"));
+        context.runOnClient(client -> check(TestCompat.visible(all) && all.active && TestCompat.visible(none) && none.active, "blank query restores bulk controls below list"));
         clickWidget(context, none);
         context.runOnClient(client -> check(MusicDirector.get(client).selected().isEmpty(), "Deselect All works with blank query"));
         clickWidget(context, all);

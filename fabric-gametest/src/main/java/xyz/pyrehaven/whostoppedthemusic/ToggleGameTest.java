@@ -93,7 +93,7 @@ final class ToggleGameTest {
         int scale = context.computeOnClient(client -> (int) client.getWindow().getGuiScale());
         int left = context.computeOnClient(client -> toggle.getRight() - Theme.TOGGLE_WIDTH);
         int top = context.computeOnClient(client -> toggle.getY() + (toggle.getHeight() - Theme.TOGGLE_HEIGHT) / 2);
-        boolean focused = context.computeOnClient(client -> toggle.isHoveredOrFocused());
+        boolean focused = context.computeOnClient(client -> toggle.isHovered() || toggle.isFocused());
         try {
             var image = javax.imageio.ImageIO.read(capture.toFile());
             int knob = (on ? Theme.TOGGLE_WIDTH - Theme.TOGGLE_HEIGHT : 0) + Theme.BORDER;

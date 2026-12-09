@@ -20,7 +20,6 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import net.minecraft.util.Util;
 import org.slf4j.LoggerFactory;
 import xyz.pyrehaven.whostoppedthemusic.music.MusicDirector;
@@ -43,7 +42,7 @@ final class CassetteGameTest {
         var styled = Track.metadata(Component.literal("Artist-Name - ").append(Component.literal("Night-Song - Reprise")
                 .withStyle(ChatFormatting.BOLD)));
         check(styled.title().getString().equals("Night-Song - Reprise")
-                && styled.title().toFlatList(Style.EMPTY).getFirst().getStyle().isBold(),
+                && styled.title().getSiblings().getFirst().getStyle().isBold(),
                 "hyphens and component sibling styles survive naming");
         var longName = new Track.Metadata(Component.literal("Night-Song - Reprise across the very distant mountains"),
                 Component.literal("Artist-Name and the extraordinarily long orchestra credit"));
