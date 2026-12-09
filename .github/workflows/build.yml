@@ -60,7 +60,8 @@ jobs:
       matrix:
         include:
           # Fabric API for 26.4 needs Fabric Loader 0.20+ (older rows use the project's loader).
-          - { minecraft: '26.4',   fabric_api: '0.169.2+26.4', loader: '0.20.1' }
+          # 26.4 asks for an sRGB window, which Xvfb's GLX doesn't offer; SDL's EGL path works.
+          - { minecraft: '26.4',   fabric_api: '0.169.2+26.4', loader: '0.20.1', sdl_egl: '1' }
           - { minecraft: '26.3',   fabric_api: '0.168.0+26.3' }
           - { minecraft: '26.2',   fabric_api: '0.161.0+26.2' }
           - { minecraft: '26.1.2', fabric_api: '0.155.3+26.1.2' }
@@ -70,6 +71,8 @@ jobs:
       # CI machines have no sound card. OpenAL Soft's silent "null" device lets songs really
       # play (with real timing) so the audio tests work.
       ALSOFT_DRIVERS: 'null'
+      # Empty means SDL's default.
+      SDL_VIDEO_FORCE_EGL: ${{ matrix.sdl_egl || '' }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -120,7 +123,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - { minecraft: '26.4',   neoforge: '26.4.0.0-beta' }
+          - { minecraft: '26.4',   neoforge: '26.4.0.0-beta', sdl_egl: '1' }
           - { minecraft: '26.3',   neoforge: '26.3.0.119' }
           - { minecraft: '26.2',   neoforge: '26.2.0.95' }
           - { minecraft: '26.1.2', neoforge: '26.1.2.130' }
@@ -130,6 +133,8 @@ jobs:
       # CI machines have no sound card. OpenAL Soft's silent "null" device lets songs really
       # play (with real timing) so the audio tests work.
       ALSOFT_DRIVERS: 'null'
+      # Empty means SDL's default.
+      SDL_VIDEO_FORCE_EGL: ${{ matrix.sdl_egl || '' }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
