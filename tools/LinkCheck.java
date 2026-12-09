@@ -26,6 +26,7 @@ import java.util.zip.ZipFile;
  *                    so the game would silently never call the mod's code
  *   FINAL OVERRIDE   the mod overrides a game method that is final in the target version
  *   NOT IMPLEMENTED  the target version has an abstract method the mod's class doesn't provide
+ *                    (mixin code included: it runs inside the game class)
  *   MIXIN ...        a mixin target, @Shadow/@Accessor/@Invoker member, injected method or
  *                    @At target that isn't in the target version
  *   MIXIN FORMAT     a @Redirect compiled in a form older loaders' MixinExtras can't read
@@ -156,8 +157,19 @@ public final class LinkCheck {
     static String simple(String cls) { return cls.replace('/', '.'); }
 
     static void checkClass(String cls, ClassModel m) {
-        String where = simple(cls);
         // 1. Every game class and member the mod refers to.
+        checkReferences(cls, m, true);
+        // 2. Overrides and abstract methods, only for classes extending game types.
+        checkOverrides(cls, m);
+    }
+
+    /**
+     * Every game class and member the class refers to. Mixins too: their code is copied into
+     * the game class, so a call to a missing method fails there just the same. (Access isn't
+     * checked for mixins: inside the target class, its protected and private members are fine.)
+     */
+    static void checkReferences(String cls, ClassModel m, boolean access) {
+        String where = simple(cls);
         for (PoolEntry e : m.constantPool()) {
             if (e instanceof ClassEntry ce) {
                 String c = ce.asInternalName();
@@ -174,12 +186,15 @@ public final class LinkCheck {
                 if (declaredByMod(owner, name, desc, method)) continue;
                 boolean inTarget = method ? target.hasMethod(owner, name, desc, mod) : target.hasField(owner, name, desc, mod);
                 if (!inTarget) problems.add("MISSING MEMBER  " + simple(owner) + "." + name + (method ? desc : " : " + desc) + "  (used by " + where + ")");
-                else if (accessible(ref, cls, owner, name, desc, method) && !accessible(target, cls, owner, name, desc, method))
+                else if (access && accessible(ref, cls, owner, name, desc, method) && !accessible(target, cls, owner, name, desc, method))
                     problems.add("ACCESS CHANGED  " + simple(owner) + "." + name + (method ? desc : " : " + desc)
                             + " is no longer usable from " + where + " (it became " + access(target, owner, name, desc, method) + ")");
             }
         }
-        // 2. Overrides and abstract methods, only for classes extending game types.
+    }
+
+    static void checkOverrides(String cls, ClassModel m) {
+        String where = simple(cls);
         boolean extendsGame = ref.hierarchy(cls, mod).stream().skip(1).anyMatch(c -> isGame(c.thisClass().asInternalName()));
         if (!extendsGame) return;
         for (var mm : m.methods()) {
@@ -335,6 +350,7 @@ public final class LinkCheck {
 
     static void checkMixin(String cls, ClassModel m) {
         String where = simple(cls);
+        checkReferences(cls, m, false);
         var mixin = annotation(m, "org/spongepowered/asm/mixin/Mixin");
         List<String> targets = new ArrayList<>();
         for (var el : mixin.elements()) {
