@@ -20,8 +20,11 @@ import java.util.zip.ZipFile;
  * It reports, in plain words:
  *   MISSING CLASS    a game class the mod uses doesn't exist in the target version
  *   MISSING MEMBER   a game method/field the mod calls doesn't exist in the target version
+ *   ACCESS CHANGED   a game method/field the mod uses became protected/private in the target
+ *                    version, so the mod's class may no longer use it (IllegalAccessError)
  *   LOST OVERRIDE    the mod overrides a game method that the target version doesn't have,
  *                    so the game would silently never call the mod's code
+ *   FINAL OVERRIDE   the mod overrides a game method that is final in the target version
  *   NOT IMPLEMENTED  the target version has an abstract method the mod's class doesn't provide
  *   MIXIN ...        a mixin target, @Shadow/@Accessor/@Invoker member, injected method or
  *                    @At target that isn't in the target version
@@ -171,6 +174,9 @@ public final class LinkCheck {
                 if (declaredByMod(owner, name, desc, method)) continue;
                 boolean inTarget = method ? target.hasMethod(owner, name, desc, mod) : target.hasField(owner, name, desc, mod);
                 if (!inTarget) problems.add("MISSING MEMBER  " + simple(owner) + "." + name + (method ? desc : " : " + desc) + "  (used by " + where + ")");
+                else if (accessible(ref, cls, owner, name, desc, method) && !accessible(target, cls, owner, name, desc, method))
+                    problems.add("ACCESS CHANGED  " + simple(owner) + "." + name + (method ? desc : " : " + desc)
+                            + " is no longer usable from " + where + " (it became " + access(target, owner, name, desc, method) + ")");
             }
         }
         // 2. Overrides and abstract methods, only for classes extending game types.
@@ -180,6 +186,9 @@ public final class LinkCheck {
             if (mm.flags().has(AccessFlag.STATIC) || mm.flags().has(AccessFlag.PRIVATE)) continue;
             String name = mm.methodName().stringValue(), desc = mm.methodType().stringValue();
             if (name.startsWith("<")) continue;
+            // Checked even for VersionGated methods: the class doesn't load at all if this happens.
+            if (!gameSuperFinal(ref, cls, name, desc) && gameSuperFinal(target, cls, name, desc))
+                problems.add("FINAL OVERRIDE  " + where + "." + name + desc + "  (final in the target version, so the class won't load)");
             if (annotations(mm.attributes()).stream().anyMatch(a -> stripL(a.className().stringValue()).endsWith("VersionGated"))) continue;
             if (gameSuperHas(ref, cls, name, desc) && !gameSuperHas(target, cls, name, desc))
                 problems.add("LOST OVERRIDE   " + where + "." + name + desc + "  (the target version never calls it)");
@@ -205,12 +214,66 @@ public final class LinkCheck {
         return false;
     }
 
+    /** The game class's declaration of a member (first in the hierarchy), or null. */
+    static AccessFlags declaration(Index idx, String owner, String name, String desc, boolean method) {
+        for (var c : idx.hierarchy(owner, mod)) {
+            if (mod.bytes.containsKey(c.thisClass().asInternalName())) continue;
+            if (method) { for (var mm : c.methods()) if (mm.methodName().equalsString(name) && mm.methodType().equalsString(desc)) return mm.flags(); }
+            else for (var f : c.fields()) if (f.fieldName().equalsString(name) && f.fieldType().equalsString(desc)) return f.flags();
+        }
+        return null;
+    }
+
+    static String declaringClass(Index idx, String owner, String name, String desc, boolean method) {
+        for (var c : idx.hierarchy(owner, mod)) {
+            if (mod.bytes.containsKey(c.thisClass().asInternalName())) continue;
+            if (method) { for (var mm : c.methods()) if (mm.methodName().equalsString(name) && mm.methodType().equalsString(desc)) return c.thisClass().asInternalName(); }
+            else for (var f : c.fields()) if (f.fieldName().equalsString(name) && f.fieldType().equalsString(desc)) return c.thisClass().asInternalName();
+        }
+        return null;
+    }
+
+    /** Whether the mod class {@code cls} may use the game member under the JVM's access rules (approximately). */
+    static boolean accessible(Index idx, String cls, String owner, String name, String desc, boolean method) {
+        var flags = declaration(idx, owner, name, desc, method);
+        if (flags == null || flags.has(AccessFlag.PUBLIC)) return true;
+        if (flags.has(AccessFlag.PRIVATE)) return false;
+        String declarer = declaringClass(idx, owner, name, desc, method);
+        if (flags.has(AccessFlag.PROTECTED) && inHierarchy(idx, cls, declarer)) {
+            // An instance member also needs the object to be this class (or a subclass): a Button
+            // subclass can't read the protected field of just any AbstractWidget.
+            if (flags.has(AccessFlag.STATIC) || inHierarchy(idx, owner, cls)) return true;
+        }
+        return pkg(declarer).equals(pkg(cls));
+    }
+
+    static boolean inHierarchy(Index idx, String cls, String ancestor) {
+        return idx.hierarchy(cls, mod).stream().anyMatch(c -> c.thisClass().asInternalName().equals(ancestor));
+    }
+
+    static String access(Index idx, String owner, String name, String desc, boolean method) {
+        var flags = declaration(idx, owner, name, desc, method);
+        return flags == null ? "missing" : flags.has(AccessFlag.PRIVATE) ? "private" : flags.has(AccessFlag.PROTECTED) ? "protected" : "package-private";
+    }
+
+    static String pkg(String cls) { return cls.substring(0, Math.max(0, cls.lastIndexOf('/'))); }
+
     static boolean gameSuperHas(Index idx, String cls, String name, String desc) {
         for (var c : idx.hierarchy(cls, mod)) {
             if (mod.bytes.containsKey(c.thisClass().asInternalName())) continue;
             for (var mm : c.methods())
                 if (mm.methodName().equalsString(name) && mm.methodType().equalsString(desc)
                         && !mm.flags().has(AccessFlag.STATIC) && !mm.flags().has(AccessFlag.PRIVATE)) return true;
+        }
+        return false;
+    }
+
+    static boolean gameSuperFinal(Index idx, String cls, String name, String desc) {
+        for (var c : idx.hierarchy(cls, mod)) {
+            if (mod.bytes.containsKey(c.thisClass().asInternalName())) continue;
+            for (var mm : c.methods())
+                if (mm.methodName().equalsString(name) && mm.methodType().equalsString(desc)
+                        && mm.flags().has(AccessFlag.FINAL) && !mm.flags().has(AccessFlag.PRIVATE)) return true;
         }
         return false;
     }
