@@ -4,6 +4,7 @@ import java.util.Optional;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
 
 public record Track(String id, Kind kind, Component title, Sound sound, Metadata explicitMetadata, LocalSong local) {
     public enum Kind { SOUNDTRACK, DISC, LOCAL }
@@ -31,7 +32,7 @@ public record Track(String id, Kind kind, Component title, Sound sound, Metadata
     private static Component slice(Component source, int start, int end) {
         var result = Component.empty();
         int[] position = {0};
-        source.visit((style, text) -> {
+        Compat.visit(source, (style, text) -> {
             int from = Math.max(0, start - position[0]);
             int to = Math.min(text.length(), end - position[0]);
             if (from < to) result.append(Component.literal(text.substring(from, to)).withStyle(style));

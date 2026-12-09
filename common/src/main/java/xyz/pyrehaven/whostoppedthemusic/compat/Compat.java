@@ -4,17 +4,25 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.nio.file.Path;
+import java.util.Optional;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
 import org.slf4j.LoggerFactory;
 
 /**
- * The few game methods that were renamed or moved between Minecraft 26.1 and 26.3.
+ * The few game methods that were renamed or moved between Minecraft 26.1 and 26.4.
+ * (26.4's new GUI drawing methods are in Gui264.)
  *
  * The mod is compiled once against the newest version. Anything listed here is looked up by
  * name when the game starts, trying the newest name first, so the same jar runs on every
@@ -71,7 +79,61 @@ public final class Compat {
             () -> LOOKUP.findStatic(Class.forName("net.minecraft.data.registries.VanillaRegistries"), "createLookup",
                     MethodType.methodType(HolderLookup.Provider.class)));
 
+    // (FormattedText, consumer, Style) -> Optional   26.4: visitUnbounded(c, s)   26.1–26.3: visit(c, s)
+    // (26.4's visit(c, T, s) stops after 65536 characters; visitUnbounded is the old visit.)
+    private static final MethodHandle VISIT = first("visit", MethodType.methodType(Optional.class, FormattedText.class,
+                    FormattedText.StyledContentConsumer.class, Style.class),
+            () -> LOOKUP.findVirtual(FormattedText.class, "visitUnbounded",
+                    MethodType.methodType(Optional.class, FormattedText.StyledContentConsumer.class, Style.class)),
+            () -> LOOKUP.findVirtual(FormattedText.class, "visit",
+                    MethodType.methodType(Optional.class, FormattedText.StyledContentConsumer.class, Style.class)));
+
+    // (Identifier) -> WeighedSoundEvents (no subtitle)   26.4: new W(Component)   26.1–26.3: new W(Identifier, String)
+    private static final MethodHandle WEIGHED_SOUND_EVENTS = first("weighed_sound_events",
+            MethodType.methodType(WeighedSoundEvents.class, Identifier.class),
+            () -> MethodHandles.dropArguments(MethodHandles.insertArguments(
+                    LOOKUP.findConstructor(WeighedSoundEvents.class, MethodType.methodType(void.class, Component.class)),
+                    0, (Object) null), 0, Identifier.class),
+            () -> MethodHandles.insertArguments(
+                    LOOKUP.findConstructor(WeighedSoundEvents.class, MethodType.methodType(void.class, Identifier.class, String.class)),
+                    1, (Object) null));
+
+    // (key, scancode, modifiers) -> KeyEvent   26.4: new KeyEvent(k, s, m, repeat)   26.1–26.3: new KeyEvent(k, s, m)
+    private static final MethodHandle KEY_EVENT = first("key_event",
+            MethodType.methodType(KeyEvent.class, int.class, int.class, int.class),
+            () -> MethodHandles.insertArguments(LOOKUP.findConstructor(KeyEvent.class,
+                    MethodType.methodType(void.class, int.class, int.class, int.class, boolean.class)), 3, false),
+            () -> LOOKUP.findConstructor(KeyEvent.class, MethodType.methodType(void.class, int.class, int.class, int.class)));
+
     private Compat() {}
+
+    /** Walks the text piece by piece with each piece's style (no length limit). */
+    @SuppressWarnings("unchecked")
+    public static <T> Optional<T> visit(FormattedText text, FormattedText.StyledContentConsumer<T> consumer, Style style) {
+        try {
+            return (Optional<T>) VISIT.invokeExact(text, consumer, style);
+        } catch (Throwable error) {
+            throw rethrow(error);
+        }
+    }
+
+    /** An empty sound event set without a subtitle. */
+    public static WeighedSoundEvents weighedSoundEvents(Identifier id) {
+        try {
+            return (WeighedSoundEvents) WEIGHED_SOUND_EVENTS.invokeExact(id);
+        } catch (Throwable error) {
+            throw rethrow(error);
+        }
+    }
+
+    /** A key press (not a repeat). */
+    public static KeyEvent keyEvent(int key, int scancode, int modifiers) {
+        try {
+            return (KeyEvent) KEY_EVENT.invokeExact(key, scancode, modifiers);
+        } catch (Throwable error) {
+            throw rethrow(error);
+        }
+    }
 
     /** The open screen, or null. */
     public static Screen screen(Minecraft client) {

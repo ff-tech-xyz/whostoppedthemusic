@@ -19,6 +19,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
 import net.minecraft.util.valueproviders.ConstantFloat;
+import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
 import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 public final class TrackSoundInstance extends SimpleSoundInstance {
@@ -106,7 +107,7 @@ public final class TrackSoundInstance extends SimpleSoundInstance {
         sound = track.sound();
         if (preview) sound = new Sound(sound.getLocation(), sound.getVolume(),
                 ConstantFloat.of(1), sound.getWeight(), sound.getType(), true, false, sound.getAttenuationDistance());
-        resolved = new WeighedSoundEvents(identifier, null);
+        resolved = Compat.weighedSoundEvents(identifier);
         resolved.addSound(sound);
         return resolved;
     }

@@ -2,7 +2,6 @@ package xyz.pyrehaven.whostoppedthemusic;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
 import xyz.pyrehaven.whostoppedthemusic.music.TrackSoundInstance;
@@ -53,7 +52,7 @@ final class SelfTest {
                     check(screen.children().stream().anyMatch(CassetteWidget.class::isInstance),
                             "cassette player is on the title screen");
                     check(Language.getInstance().has("key.whostoppedthemusic.open"), "the mod's translations are loaded");
-                    check(WhoStoppedTheMusic.screenKey(screen, new KeyEvent(Keys.M, 0, 0)), "M is handled on the title screen");
+                    check(WhoStoppedTheMusic.screenKey(screen, Compat.keyEvent(Keys.M, 0, 0)), "M is handled on the title screen");
                     step = 2;
                     waited = 0;
                 }
