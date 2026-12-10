@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1 — Unreleased
 
 - Also runs on **Minecraft 26.4** (Fabric and NeoForge): the same jar now covers 26.1 to 26.4.
 
