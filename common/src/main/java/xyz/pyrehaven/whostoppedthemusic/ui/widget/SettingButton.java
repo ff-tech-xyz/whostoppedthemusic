@@ -9,6 +9,8 @@ import net.minecraft.network.chat.Component;
 import xyz.pyrehaven.whostoppedthemusic.ui.OverflowText;
 import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
 import xyz.pyrehaven.whostoppedthemusic.compat.Keys;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 /** Right-click offers a captured value without first invoking the left-click mutation. */
 public final class SettingButton extends Button {
@@ -45,7 +47,10 @@ public final class SettingButton extends Button {
         else super.onClick(event, doubleClick);
     }
 
-    @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+        extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+    }
+    @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         Theme.scenarioContents(graphics, this, caption, line, getX() + Theme.GAP, getRight() - Theme.GAP);
     }
 }

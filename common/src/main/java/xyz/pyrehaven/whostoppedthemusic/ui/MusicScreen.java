@@ -1,5 +1,6 @@
 package xyz.pyrehaven.whostoppedthemusic.ui;
 
+import java.lang.invoke.MethodHandles;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -11,8 +12,12 @@ import xyz.pyrehaven.whostoppedthemusic.music.MusicDirector;
 import xyz.pyrehaven.whostoppedthemusic.ui.custom.CustomPanel;
 import xyz.pyrehaven.whostoppedthemusic.ui.custom.ScenarioScreen;
 import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 public final class MusicScreen extends Screen {
+    // super.extractRenderState: its arguments changed in Minecraft 26.4 (see Gui264).
+    private static final Gui264.SuperCall SUPER_RENDER = Gui264.superCall(MethodHandles.lookup(), Screen.class, "extractRenderState");
     private final Screen parent;
     private final Settings settings;
     private int left;
@@ -55,8 +60,10 @@ public final class MusicScreen extends Screen {
                 y + (Theme.VOLUME_HEIGHT - tapeSize.height()) / 2, tapeSize.width(), tapeSize.height(),
                 Component.empty(), button -> { }, supplier -> supplier.get()) {
             private final CassetteArtwork artwork = new CassetteArtwork();
-            @Override
-            protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+            @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+                extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+            }
+            @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                 artwork.drawPlayer(graphics, this, director);
             }
         };
@@ -114,16 +121,20 @@ public final class MusicScreen extends Screen {
         controls.update();
     }
 
-    @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    @VersionGated("26.4+") public void extractBackground(GuiGraphicsExtractor graphics) {
+        extractBackground(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+    }
+    @Override @VersionGated("26.1-26.3") public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         graphics.fill(0, 0, width, height, Theme.BACKGROUND);
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    @VersionGated("26.4+") public void extractRenderState(GuiGraphicsExtractor graphics) {
+        extractRenderState(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+    }
+    @Override @VersionGated("26.1-26.3") public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         Theme.panelHeading(graphics, font, title, left, contentWidth, height);
         updateTransport();
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        SUPER_RENDER.invoke(this, graphics, mouseX, mouseY, delta);
     }
 
     @Override public void tick() {

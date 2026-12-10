@@ -64,7 +64,7 @@ public final class CassetteArtwork {
         widget.setMessage(full);
         widget.setTooltip(Tooltip.create(full));
         graphics.fill(x, y, x + w, y + h, Theme.BLUE);
-        graphics.outline(x, y, w, h, widget.isHoveredOrFocused() ? Theme.GLOW : Theme.BLUE);
+        graphics.outline(x, y, w, h, (widget.isHovered() || widget.isFocused()) ? Theme.GLOW : Theme.BLUE);
         graphics.fill(x + Theme.CASE_SPINE, y + Theme.ACCENT, x + w - Theme.ACCENT, y + h - Theme.ACCENT, Theme.CARD);
         graphics.fill(x + Theme.ACCENT, y + Theme.ACCENT, x + Theme.CASE_SPINE - Theme.BORDER,
                 y + h - Theme.ACCENT, included ? Theme.GLOW : Theme.ORANGE);
@@ -155,7 +155,7 @@ public final class CassetteArtwork {
         var geometry = geometry(x, y, w, h);
         if (!loaded) {
             graphics.outline(geometry.x(), geometry.y(), geometry.width(), geometry.height(),
-                    widget.isHoveredOrFocused() ? Theme.GLOW : Theme.BLUE);
+                    (widget.isHovered() || widget.isFocused()) ? Theme.GLOW : Theme.BLUE);
             spindles(graphics, geometry, Theme.SPINDLE);
             return;
         }
@@ -165,7 +165,7 @@ public final class CassetteArtwork {
         w = geometry.width();
         h = geometry.height();
         graphics.fill(x, y, x + w, y + h, Theme.BLUE);
-        graphics.outline(x, y, w, h, widget.isHoveredOrFocused() ? Theme.GLOW : current ? Theme.ORANGE : Theme.BLUE);
+        graphics.outline(x, y, w, h, (widget.isHovered() || widget.isFocused()) ? Theme.GLOW : current ? Theme.ORANGE : Theme.BLUE);
         graphics.outline(x + 2, y + 2, w - 4, h - 4, Theme.BACKGROUND);
         int labelX = geometry.labelX();
         int labelY = geometry.labelY();

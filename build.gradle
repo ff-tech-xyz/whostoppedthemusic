@@ -21,7 +21,7 @@ allprojects {
 // (META-INF/jars / META-INF/jarjar) and its own entry class.
 tasks.register('mergedJar', Jar) {
     group = 'build'
-    description = 'Builds whostoppedthemusic-<version>.jar that works on Fabric and NeoForge, Minecraft 26.1 to 26.3.'
+    description = 'Builds whostoppedthemusic-<version>.jar that works on Fabric and NeoForge, Minecraft 26.1 to 26.4.'
     def fabricJar = project(':fabric').tasks.named('jar')
     def neoJar = project(':neoforge').tasks.named('jar')
     dependsOn(fabricJar, neoJar)

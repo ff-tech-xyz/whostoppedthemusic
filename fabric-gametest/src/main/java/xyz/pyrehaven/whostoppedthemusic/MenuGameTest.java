@@ -126,7 +126,7 @@ final class MenuGameTest {
                     "bottom-left menu placement");
             check(tape.getHeight() > 34 || screen.width <= 320, "menu tape enlarged when space permits");
             for (var widget : Screens.getWidgets(screen)) {
-                if (widget == tape || !widget.visible) continue;
+                if (widget == tape || !TestCompat.visible(widget)) continue;
                 check(widget.getRight() <= tape.getX() || widget.getX() >= tape.getRight()
                                 || widget.getBottom() <= tape.getY() || widget.getY() >= tape.getBottom(),
                         "menu cassette does not overlap " + widget.getMessage().getString());

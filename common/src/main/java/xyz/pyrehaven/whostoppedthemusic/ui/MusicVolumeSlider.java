@@ -10,6 +10,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundSource;
 import xyz.pyrehaven.whostoppedthemusic.compat.Keys;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 /** Vertical view of the existing vanilla Music option, not a separate volume setting. */
 public final class MusicVolumeSlider extends AbstractWidget {
@@ -54,15 +56,17 @@ public final class MusicVolumeSlider extends AbstractWidget {
         return true;
     }
 
-    @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    @VersionGated("26.4+") protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        extractWidgetRenderState(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+    }
+    @Override @VersionGated("26.1-26.3") protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         int center = getX() + getWidth() / 2;
         int bottom = getBottom() - 20;
         int knob = bottom - (int) Math.round(value() * (getHeight() - 40));
         graphics.centeredText(client.font, getMessage(), center, getY(), Theme.TEXT);
         graphics.fill(center - 2, getY() + 20, center + 2, bottom, Theme.BLUE);
         graphics.fill(center - 2, knob, center + 2, bottom, Theme.ORANGE);
-        graphics.fill(center - 7, knob - 3, center + 7, knob + 3, isHoveredOrFocused() ? Theme.GLOW : Theme.TEXT);
+        graphics.fill(center - 7, knob - 3, center + 7, knob + 3, (isHovered() || isFocused()) ? Theme.GLOW : Theme.TEXT);
         graphics.centeredText(client.font, Component.literal(Math.round(value() * 100) + "%"),
                 center, getBottom() - 9, Theme.TEXT);
     }

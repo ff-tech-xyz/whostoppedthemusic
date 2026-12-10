@@ -209,7 +209,7 @@ final class CustomUiGameTest {
                     holder.setAccessible(true);
                     tooltip = ((WidgetTooltipHolder) holder.get(button)).get();
                 } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
-                var message = (Component) field(tooltip, "message");
+                var message = TestCompat.tooltipMessage(tooltip);
                 check(message.getString().equals(button.getMessage().getString()
                         + (custom ? "\nRight-click to apply to every scenario." : "")), "minimal tooltip for " + button.getMessage().getString());
             }

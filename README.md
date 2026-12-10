@@ -6,7 +6,7 @@ Open source, MIT. The bundled JLayer decoder keeps its LGPL 2.1 license · [Pyre
 
 A PyreHaven project by FF-Tech.
 
-Who Stopped The Music is a full soundtrack editor for Minecraft 26.1 through 26.3, on Fabric and NeoForge. Choose what music plays and when, using the game's soundtrack, music discs, or your own MP3 and OGG files.
+Who Stopped The Music is a full soundtrack editor for Minecraft 26.1 through 26.4, on Fabric and NeoForge. Choose what music plays and when, using the game's soundtrack, music discs, or your own MP3 and OGG files.
 
 Keep Minecraft's usual music choices with a few extra controls, build one playlist for the whole game, or give each biome and situation its own soundtrack.
 
@@ -134,9 +134,9 @@ Removing a song from a scenario only removes that list entry. Removing it from t
 
 ## Installation
 
-One jar works everywhere: **Minecraft 26.1, 26.1.1, 26.1.2, 26.2 and 26.3**, on **Fabric** or **NeoForge**. Download the same file whichever you use.
+One jar works everywhere: **Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3 and 26.4**, on **Fabric** or **NeoForge**. Download the same file whichever you use.
 
-- **Fabric:** Fabric Loader 0.19.5+ and Fabric API (any version for your Minecraft version).
+- **Fabric:** Fabric Loader 0.19.5+ (0.20+ on 26.4, which its Fabric API needs) and Fabric API (any version for your Minecraft version).
 - **NeoForge:** any NeoForge release for your Minecraft version.
 - **Java 25+**, which every Minecraft version from 26.1 already needs.
 

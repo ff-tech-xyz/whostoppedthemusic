@@ -146,12 +146,12 @@ final class GameTestSupport {
             }
             for (int i = 0; i < widgets.size(); i++) {
                 var a = widgets.get(i);
-                if (!a.visible) continue;
+                if (!TestCompat.visible(a)) continue;
                 check(a.getX() >= 0 && a.getY() >= 0 && a.getRight() <= screen.width && a.getBottom() <= screen.height,
                         "widget stays inside the small screen: " + a.getMessage().getString());
                 for (int j = i + 1; j < widgets.size(); j++) {
                     var b = widgets.get(j);
-                    if (!b.visible) continue;
+                    if (!TestCompat.visible(b)) continue;
                     check(a.getRight() <= b.getX() || b.getRight() <= a.getX() || a.getBottom() <= b.getY() || b.getBottom() <= a.getY(),
                             "widgets must not overlap: " + a.getMessage().getString() + " / " + b.getMessage().getString());
                 }

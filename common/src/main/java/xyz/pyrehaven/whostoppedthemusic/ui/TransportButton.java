@@ -6,6 +6,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 public final class TransportButton extends Button {
     public enum Action { PLAY, PAUSE, RESUME, NEXT, PREVIOUS }
@@ -30,8 +32,10 @@ public final class TransportButton extends Button {
         setTooltip(Tooltip.create(getMessage()));
     }
 
-    @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+        extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+    }
+    @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         if (enabledWhen != null) active = enabledWhen.getAsBoolean();
         Theme.buttonFrame(graphics, this);
         int x = getX() + getWidth() / 2;

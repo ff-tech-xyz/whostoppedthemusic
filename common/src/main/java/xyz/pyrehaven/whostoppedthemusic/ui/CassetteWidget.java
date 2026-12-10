@@ -10,6 +10,8 @@ import net.minecraft.network.chat.Component;
 import xyz.pyrehaven.whostoppedthemusic.Settings;
 import xyz.pyrehaven.whostoppedthemusic.music.MusicDirector;
 import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 public final class CassetteWidget extends Button {
     private final Minecraft client;
@@ -57,7 +59,7 @@ public final class CassetteWidget extends Button {
 
     private static AbstractWidget blocking(Screen parent, int bottom, CassetteArtwork.Size size) {
         for (var child : parent.children()) {
-            if (child instanceof AbstractWidget widget && widget.visible
+            if (child instanceof AbstractWidget widget && Compat.visible(widget)
                     && widget.getX() < Theme.MARGIN + size.width() && widget.getRight() > Theme.MARGIN
                     && widget.getY() < bottom && widget.getBottom() > bottom - size.height()) {
                 return widget;
@@ -66,8 +68,10 @@ public final class CassetteWidget extends Button {
         return null;
     }
 
-    @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+        extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+    }
+    @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         var director = MusicDirector.get(client);
         artwork.drawPlayer(graphics, this, director);
     }

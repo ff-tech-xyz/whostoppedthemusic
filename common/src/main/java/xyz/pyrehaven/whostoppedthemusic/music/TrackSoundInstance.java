@@ -19,6 +19,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
 import net.minecraft.util.valueproviders.ConstantFloat;
+import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
 import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 public final class TrackSoundInstance extends SimpleSoundInstance {
@@ -83,9 +84,16 @@ public final class TrackSoundInstance extends SimpleSoundInstance {
         }, Util.nonCriticalIoPool());
     }
 
+    // Minecraft 26.4 calls this one (resolve, then say whether there's a sound to play).
+    @VersionGated("26.4+")
+    public boolean resolveAndSelectSound(SoundManager manager) {
+        resolveTrack();
+        return sound != null;
+    }
+
     // Minecraft 26.3 calls this one.
     @Override
-    @VersionGated("26.3+")
+    @VersionGated("26.3")
     public WeighedSoundEvents getOrResolve(SoundManager manager) {
         return resolveTrack();
     }
@@ -95,7 +103,7 @@ public final class TrackSoundInstance extends SimpleSoundInstance {
         return resolveTrack();
     }
 
-    // Minecraft 26.3 asks for the resolved event separately; older versions never do.
+    // Minecraft 26.3+ asks for the resolved event separately; older versions never do.
     @Override
     @VersionGated("26.3+")
     public WeighedSoundEvents getSoundEvent() {
@@ -106,7 +114,7 @@ public final class TrackSoundInstance extends SimpleSoundInstance {
         sound = track.sound();
         if (preview) sound = new Sound(sound.getLocation(), sound.getVolume(),
                 ConstantFloat.of(1), sound.getWeight(), sound.getType(), true, false, sound.getAttenuationDistance());
-        resolved = new WeighedSoundEvents(identifier, null);
+        resolved = Compat.weighedSoundEvents(identifier);
         resolved.addSound(sound);
         return resolved;
     }

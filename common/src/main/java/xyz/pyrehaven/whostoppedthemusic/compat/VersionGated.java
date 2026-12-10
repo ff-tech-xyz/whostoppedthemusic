@@ -13,6 +13,6 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.CLASS)
 @Target({ElementType.METHOD, ElementType.TYPE})
 public @interface VersionGated {
-    /** Which versions the method is for, e.g. "26.3+" or "26.1-26.2". */
+    /** Which versions the method is for, e.g. "26.4+" or "26.1-26.3". */
     String value();
 }

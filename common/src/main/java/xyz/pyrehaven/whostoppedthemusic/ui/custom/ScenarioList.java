@@ -28,6 +28,8 @@ import xyz.pyrehaven.whostoppedthemusic.music.custom.Special;
 import xyz.pyrehaven.whostoppedthemusic.ui.OverflowText;
 import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
 import xyz.pyrehaven.whostoppedthemusic.ui.widget.SmoothList;
+import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
+import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
 
 /** Registry rows only: absent mods remain saved but never appear as invented UI rows. */
 public final class ScenarioList extends SmoothList<ScenarioList.Row> {
@@ -132,9 +134,12 @@ public final class ScenarioList extends SmoothList<ScenarioList.Row> {
             edit = new Button(0, 0, Theme.CONTROL_HEIGHT, Theme.TRACK_HEADER_HEIGHT, label,
                     button -> toggleGroup(group), supplier -> supplier.get()) {
                 private final OverflowText line = new OverflowText();
-                @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+                @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+                    extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+                }
+                @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                     graphics.fill(getX(), getY(), getRight(), getBottom(), Theme.CARD);
-                    if (isHoveredOrFocused()) graphics.outline(getX(), getY(), getWidth(), getHeight(), Theme.ORANGE);
+                    if (isHovered() || isFocused()) graphics.outline(getX(), getY(), getWidth(), getHeight(), Theme.ORANGE);
                     line.draw(graphics, minecraft.font, getMessage(), getX() + Theme.GAP, getRight() - Theme.GAP,
                             getY() + Theme.BORDER, Theme.TEXT, false, false, isHovered());
                 }
@@ -151,7 +156,10 @@ public final class ScenarioList extends SmoothList<ScenarioList.Row> {
                     button -> open.accept(id), supplier -> supplier.get()) {
                 private final OverflowText name = new OverflowText();
                 private final OverflowText detail = new OverflowText();
-                @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+                @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+                    extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+                }
+                @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                     var resolution = MusicDirector.get(minecraft).customPlayback().resolution();
                     boolean playing = resolution != null && resolution.winners().contains(id);
                     var c = config(id);
@@ -165,7 +173,7 @@ public final class ScenarioList extends SmoothList<ScenarioList.Row> {
                     setMessage(heading.copy().append(". ").append(summary));
                     setTooltip(Tooltip.create(getMessage()));
                     graphics.fill(getX(), getY(), getRight(), getBottom(), Theme.BLUE);
-                    if (playing || isHoveredOrFocused()) graphics.outline(getX(), getY(), getWidth(), getHeight(), Theme.ORANGE);
+                    if (playing || isHovered() || isFocused()) graphics.outline(getX(), getY(), getWidth(), getHeight(), Theme.ORANGE);
                     int right = getRight() - Theme.GAP - (toggle == null ? 0 : Theme.TOGGLE_WIDTH + Theme.GAP);
                     name.draw(graphics, minecraft.font, heading.withStyle(style -> style.withBold(playing)),
                             getX() + Theme.GAP, right, getY() + Theme.BORDER, Theme.TEXT, false, false, isHovered());
@@ -175,13 +183,16 @@ public final class ScenarioList extends SmoothList<ScenarioList.Row> {
             };
         }
 
-        @Override public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
+        @VersionGated("26.4+") public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+            extractContent(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), hovered, Gui264.partialTicks(graphics));
+        }
+        @Override @VersionGated("26.1-26.3") public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
             edit.setRectangle(getContentWidth(), getContentHeight() - (id == null ? 0 : Theme.GAP), getContentX(), getContentY());
             // The toggle is a separate focus/click target, never a row-click side effect.
             if (toggle != null) toggle.setPosition(edit.getRight() - Theme.TOGGLE_WIDTH - Theme.GAP,
                     edit.getY() + (edit.getHeight() - Theme.CONTROL_HEIGHT) / 2);
-            edit.extractRenderState(graphics, mouseX, mouseY, delta);
-            if (toggle != null) toggle.extractRenderState(graphics, mouseX, mouseY, delta);
+            Gui264.extract(edit, graphics, mouseX, mouseY, delta);
+            if (toggle != null) Gui264.extract(toggle, graphics, mouseX, mouseY, delta);
         }
 
         @Override public List<? extends GuiEventListener> children() {
