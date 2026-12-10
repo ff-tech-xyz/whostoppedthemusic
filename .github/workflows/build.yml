@@ -83,8 +83,10 @@ jobs:
           java-version: '25.0.4+7.0.LTS'
           # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
           cache: gradle
-      - name: Software graphics drivers (Minecraft 26.3's renderer needs real GLX/Vulkan)
-        run: sudo apt-get update -q && sudo apt-get install -y -q libgl1-mesa-dri libglx-mesa0 libegl-mesa0 mesa-vulkan-drivers
+      # libegl1 is the libEGL.so.1 loader that SDL's EGL path (SDL_VIDEO_FORCE_EGL) opens; the
+      # runner image ships only the Mesa EGL vendor library, so without it 26.4 has no OpenGL.
+      - name: Software graphics drivers (Minecraft 26.3's renderer needs real GLX/Vulkan, 26.4 needs EGL)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 mesa-vulkan-drivers
       - name: Download this version's dependencies (retried if rate-limited)
         run: |
           for attempt in 1 2 3; do
@@ -123,7 +125,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - { minecraft: '26.4',   neoforge: '26.4.0.0-beta', sdl_egl: '1' }
+          - { minecraft: '26.4',   neoforge: '26.4.0.4-beta', sdl_egl: '1' }
           - { minecraft: '26.3',   neoforge: '26.3.0.119' }
           - { minecraft: '26.2',   neoforge: '26.2.0.95' }
           - { minecraft: '26.1.2', neoforge: '26.1.2.130' }
@@ -145,8 +147,10 @@ jobs:
           java-version: '25.0.4+7.0.LTS'
           # Share downloaded dependencies between jobs (Maven Central rate-limits bursts).
           cache: gradle
-      - name: Software graphics drivers (Minecraft 26.3's renderer needs real GLX/Vulkan)
-        run: sudo apt-get update -q && sudo apt-get install -y -q libgl1-mesa-dri libglx-mesa0 libegl-mesa0 mesa-vulkan-drivers
+      # libegl1 is the libEGL.so.1 loader that SDL's EGL path (SDL_VIDEO_FORCE_EGL) opens; the
+      # runner image ships only the Mesa EGL vendor library, so without it 26.4 has no OpenGL.
+      - name: Software graphics drivers (Minecraft 26.3's renderer needs real GLX/Vulkan, 26.4 needs EGL)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 mesa-vulkan-drivers
       - name: Download this version's dependencies (retried if rate-limited)
         run: |
           for attempt in 1 2 3; do
