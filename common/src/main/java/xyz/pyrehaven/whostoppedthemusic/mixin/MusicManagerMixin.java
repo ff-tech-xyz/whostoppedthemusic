@@ -2,7 +2,9 @@ package xyz.pyrehaven.whostoppedthemusic.mixin;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.MusicManager;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.sounds.Music;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.RandomSource;
@@ -15,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.pyrehaven.whostoppedthemusic.music.DirectorAccess;
+import xyz.pyrehaven.whostoppedthemusic.music.Fade;
 import xyz.pyrehaven.whostoppedthemusic.music.MusicDirector;
 
 @Mixin(MusicManager.class)
@@ -68,6 +71,20 @@ public abstract class MusicManagerMixin implements DirectorAccess {
     private MusicManager.MusicFrequency whostoppedthemusic$stopFrequency(MusicManager manager) {
         whostoppedthemusic$stopPickedDelay = true;
         return whostoppedthemusic$director().frequency(((MusicManagerAccessor) manager).whostoppedthemusic$frequency());
+    }
+
+    // Smooth fades: the manager replaces the song because the scenario changed (biome, weather...).
+    @Redirect(method = "tick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/sounds/SoundManager;stop(Lnet/minecraft/client/resources/sounds/SoundInstance;)V"))
+    private void whostoppedthemusic$replace(SoundManager sounds, SoundInstance sound) {
+        whostoppedthemusic$director().release(sounds, sound, Fade.SCENARIO_TICKS);
+    }
+
+    // Smooth fades: Next, Previous, a picked song (Stop and mode switches cut instead, see MusicDirector).
+    @Redirect(method = "stopPlaying()V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/sounds/SoundManager;stop(Lnet/minecraft/client/resources/sounds/SoundInstance;)V"))
+    private void whostoppedthemusic$release(SoundManager sounds, SoundInstance sound) {
+        whostoppedthemusic$director().release(sounds, sound, Fade.SKIP_TICKS);
     }
 
     @Inject(method = "startPlaying", at = @At("HEAD"), cancellable = true)

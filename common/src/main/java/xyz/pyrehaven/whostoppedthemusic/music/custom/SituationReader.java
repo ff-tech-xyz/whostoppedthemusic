@@ -28,6 +28,8 @@ public final class SituationReader {
                 pos.getY(), level.canSeeSky(pos),
                 level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ()) <= pos.getY(),
                 level.isRaining(), level.isThundering(), Situation.Precipitation.valueOf(
-                        biome.value().getPrecipitationAt(pos, level.getSeaLevel()).name()));
+                        biome.value().getPrecipitationAt(pos, level.getSeaLevel()).name()),
+                // Minecraft's own night test: sky darkness, never true in fixed-time dimensions.
+                level.isDarkOutside());
     }
 }

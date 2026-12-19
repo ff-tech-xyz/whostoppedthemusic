@@ -26,6 +26,8 @@ public final class CustomPlayback {
     private final CustomDefaults defaults;
     private final BiomeCatalog catalog = new BiomeCatalog();
     private final Map<ScenarioId, CustomDefaults.Default> loadedDefaults = new TreeMap<>();
+    private final Map<ScenarioId, GroupDefaults> groupDefaults = new TreeMap<>();
+    private record GroupDefaults(List<String> biomes, CustomDefaults.Default value) {}
     private final LinkedHashMap<String, Deck> decks = new LinkedHashMap<>(32, 0.75f, true);
     private Resolution resolution;
     private Music music;
@@ -44,15 +46,27 @@ public final class CustomPlayback {
     public boolean edited() { return edited; }
     public Deck deck() { return decks.get(resolution.key()); }
 
-    public void reload() { loadedDefaults.clear(); currentBiome = null; }
+    public void reload() { loadedDefaults.clear(); groupDefaults.clear(); currentBiome = null; }
     public void resetWinners() { resolution = null; }
 
     public CustomDefaults.Default defaults(ScenarioId id) {
+        if (id.kind() == ScenarioId.Kind.GROUP) return groupDefaults(id);
         return loadedDefaults.computeIfAbsent(id, key -> {
             if (key.kind() == ScenarioId.Kind.SPECIAL) return defaults.special(Special.valueOf(key.id().toUpperCase(Locale.ROOT)));
             var entry = catalog.get(key);
             return defaults.biome(Identifier.parse(key.id()), entry.biome(), entry.dimension());
         });
+    }
+
+    /** Recomputed whenever the group's biomes change; members missing from this world are skipped. */
+    private CustomDefaults.Default groupDefaults(ScenarioId id) {
+        var biomes = settings.group(id.id()).map(Settings.Group::biomes).orElse(List.of());
+        var cached = groupDefaults.get(id);
+        if (cached != null && cached.biomes().equals(biomes)) return cached.value();
+        var members = biomes.stream().map(ScenarioId::biome).filter(b -> catalog.get(b) != null).map(this::defaults).toList();
+        var value = defaults.group(members);
+        groupDefaults.put(id, new GroupDefaults(biomes, value));
+        return value;
     }
 
     public void tick(Situation situation, DimensionType dimension) {
@@ -71,12 +85,17 @@ public final class CustomPlayback {
             }
             configs.put(id, settings.scenario(id, defaults(id).config()));
         }
+        var groups = settings.groupMap();
+        if (situation.biome() != null) {
+            var place = ContextResolver.place(situation.biome(), groups);
+            if (place.kind() == ScenarioId.Kind.GROUP) configs.put(place, settings.scenario(place, defaults(place).config()));
+        }
         String previousKey = resolution == null ? null : resolution.key();
         var previous = resolution == null ? List.<ScenarioId>of() : resolution.winners();
-        var resolved = ContextResolver.resolve(situation, configs, previous);
+        var resolved = ContextResolver.resolve(situation, configs, previous, groups);
         var available = library.tracks().stream().filter(t -> t.playable()).map(t -> t.id()).collect(Collectors.toSet());
         resolution = new Resolution(resolved.winners(), resolved.entries().stream().filter(e -> available.contains(e.id())).toList(),
-                resolved.interrupt(), resolved.frequency(), resolved.jukebox());
+                resolved.interrupt(), resolved.frequency(), resolved.jukebox(), resolved.night());
         edited = resolution.winners().stream().anyMatch(id -> settings.songsEdited(id, defaults(id).config()));
         String key = resolution.key();
         // A held pause or volume fade can defer vanilla's pool-change check beyond this tick.
@@ -85,7 +104,7 @@ public final class CustomPlayback {
         if (decks.size() > 32) decks.remove(decks.keySet().iterator().next());
         deck.configure(resolution.entries(), true);
         var source = defaults(resolution.winners().getFirst()).music().orElse(Musics.GAME);
-        String path = resolution.winners().size() == 1 ? "custom/" + key
+        String path = resolution.winners().size() == 1 && !resolution.night() ? "custom/" + key
                 : "custom/mix/" + UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
         music = new Music(Holder.direct(SoundEvent.createVariableRangeEvent(
                 Identifier.fromNamespaceAndPath("whostoppedthemusic", path))),

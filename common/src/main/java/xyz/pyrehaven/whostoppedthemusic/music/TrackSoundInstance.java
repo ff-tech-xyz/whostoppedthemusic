@@ -26,6 +26,7 @@ public final class TrackSoundInstance extends SimpleSoundInstance {
     private final Track track;
     private final boolean preview;
     private WeighedSoundEvents resolved;
+    private final Fade fade = new Fade();
     private static final AtomicInteger STREAMS_OPENED = new AtomicInteger();
 
     /** How many song streams the loader asked this mod for (used by the start-up self-test). */
@@ -45,6 +46,11 @@ public final class TrackSoundInstance extends SimpleSoundInstance {
 
     public Track track() { return track; }
     public boolean preview() { return preview; }
+    /** Smooth-fade level; the director moves it, the sound engine reads it through getVolume(). */
+    public Fade fade() { return fade; }
+
+    // The engine reads this when the song starts and whenever Music volume is refreshed.
+    @Override public float getVolume() { return super.getVolume() * fade.level(); }
 
     @Override public boolean canPlaySound() { return track.playable(); }
     @Override public boolean canStartSilent() { return preview; }

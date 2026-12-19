@@ -10,17 +10,31 @@ import xyz.pyrehaven.whostoppedthemusic.music.Deck;
 import xyz.pyrehaven.whostoppedthemusic.music.custom.ScenarioConfig.Frequency;
 import xyz.pyrehaven.whostoppedthemusic.music.custom.Situation.Precipitation;
 
-/** Stateless resolver. MusicDirector supplies its previous tick's winners, empty on first use. */
+/**
+ * Stateless resolver. MusicDirector supplies its previous tick's winners, empty on first use.
+ *
+ * A biome that belongs to one of the player's groups competes as that group: the group's
+ * config is used instead of the biome's own, and every biome of the group resolves to the same
+ * scenario. Walking from one member biome to another therefore keeps the same winners, the same
+ * deck and the same playing song (no interrupt).
+ */
 public final class ContextResolver {
     private ContextResolver() {}
 
     public static Resolution resolve(Situation situation, Map<ScenarioId, ScenarioConfig> configs,
                                      Collection<ScenarioId> previousWinners) {
-        if (situation.credits()) return combine(List.of(ScenarioId.special(Special.CREDITS)), configs, previousWinners);
-        if (situation.menu()) return combine(List.of(ScenarioId.special(Special.MENU)), configs, previousWinners);
+        return resolve(situation, configs, previousWinners, Map.of());
+    }
+
+    /** {@code groups} maps a biome to the group it belongs to; biomes not in it compete as themselves. */
+    public static Resolution resolve(Situation situation, Map<ScenarioId, ScenarioConfig> configs,
+                                     Collection<ScenarioId> previousWinners, Map<ScenarioId, ScenarioId> groups) {
+        boolean night = situation.night();
+        if (situation.credits()) return combine(List.of(ScenarioId.special(Special.CREDITS)), configs, previousWinners, night);
+        if (situation.menu()) return combine(List.of(ScenarioId.special(Special.MENU)), configs, previousWinners, night);
 
         var candidates = new ArrayList<ScenarioId>();
-        candidates.add(situation.biome());
+        candidates.add(place(situation.biome(), groups));
         for (var special : Special.values()) {
             if (special == Special.MENU || special == Special.CREDITS) continue;
             var id = ScenarioId.special(special);
@@ -29,7 +43,12 @@ public final class ContextResolver {
         }
         int priority = candidates.stream().mapToInt(id -> config(configs, id).priority()).max().orElseThrow();
         return combine(candidates.stream().filter(id -> config(configs, id).priority() == priority).toList(),
-                configs, previousWinners);
+                configs, previousWinners, night);
+    }
+
+    /** The scenario that plays in {@code biome}: its group if it has one, else the biome itself. */
+    public static ScenarioId place(ScenarioId biome, Map<ScenarioId, ScenarioId> groups) {
+        return groups.getOrDefault(biome, biome);
     }
 
     private static boolean applies(Special special, Situation s, ScenarioConfig config) {
@@ -51,7 +70,9 @@ public final class ContextResolver {
     }
 
     private static Resolution combine(List<ScenarioId> winners, Map<ScenarioId, ScenarioConfig> configs,
-                                      Collection<ScenarioId> previousWinners) {
+                                      Collection<ScenarioId> previousWinners, boolean night) {
+        // Night lists only take part when one of the winners has one; otherwise nothing changes at dusk.
+        boolean useNight = night && winners.stream().anyMatch(id -> config(configs, id).hasNightSongs());
         var songs = new TreeMap<String, Integer>();
         boolean interrupt = false;
         var frequency = Frequency.DEFAULT;
@@ -63,10 +84,10 @@ public final class ContextResolver {
             interrupt |= unconditional || (!previousWinners.contains(id) && config.interrupt());
             if (config.frequency().ordinal() > frequency.ordinal()) frequency = config.frequency();
             if (config.jukebox() == JukeboxSetting.PAUSE_MUSIC) jukebox = JukeboxSetting.PAUSE_MUSIC;
-            for (var song : config.songs()) songs.merge(song.id(), song.weight(), Math::addExact);
+            for (var song : config.songs(useNight)) songs.merge(song.id(), song.weight(), Math::addExact);
         }
         var entries = songs.entrySet().stream().map(e -> new Deck.Entry(e.getKey(), e.getValue())).toList();
-        return new Resolution(winners, entries, interrupt, frequency, jukebox);
+        return new Resolution(winners, entries, interrupt, frequency, jukebox, useNight);
     }
 
     private static ScenarioConfig config(Map<ScenarioId, ScenarioConfig> configs, ScenarioId id) {

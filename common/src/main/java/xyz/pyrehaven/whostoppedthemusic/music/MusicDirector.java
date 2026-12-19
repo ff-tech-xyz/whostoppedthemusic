@@ -1,6 +1,7 @@
 package xyz.pyrehaven.whostoppedthemusic.music;
 
 import com.mojang.blaze3d.audio.Channel;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.client.Minecraft;
@@ -10,6 +11,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.MusicManager.MusicFrequency;
 import net.minecraft.client.sounds.MusicManager;
+import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
@@ -42,6 +44,12 @@ public final class MusicDirector {
     private volatile SoundInstance advancing;
     private final CustomPlayback custom = new CustomPlayback(WhoStoppedTheMusic.settings(), WhoStoppedTheMusic.LIBRARY);
     private final Preview preview;
+    // Smooth fades: songs still fading out after the manager let them go, oldest first.
+    private static final int MAX_FADING = 3;
+    private final List<TrackSoundInstance> fading = new ArrayList<>();
+    private int ticks;
+    private int fadeInUntil = -1;
+    private boolean cut;
 
     public MusicDirector(Minecraft client, MusicManager manager) {
         this.client = client;
@@ -78,7 +86,7 @@ public final class MusicDirector {
             if (custom()) resolveCustom();
             stopped = false;
             requested = null;
-            manager.stopPlaying();
+            cutStop();
             ((MusicManagerAccessor) manager).whostoppedthemusic$nextSongDelay(0);
         }
     }
@@ -94,6 +102,82 @@ public final class MusicDirector {
                 WhoStoppedTheMusic.settings().shuffle());
     }
 
+    /** Stops the current song at once, without a fade (Stop, mode switch, a failed or removed song). */
+    private void cutStop() {
+        cut = true;
+        try {
+            cutFades();
+            manager.stopPlaying();
+        } finally {
+            cut = false;
+        }
+    }
+
+    private boolean fadesEnabled() { return playlist() && WhoStoppedTheMusic.settings().fades(); }
+
+    /**
+     * Every time the vanilla manager stops the current song, it comes here first. With smooth
+     * fades on, a Basic/Custom song that is audibly playing fades out over {@code fadeTicks}
+     * and stops by itself; anything else stops at once, as before.
+     */
+    public void release(SoundManager sounds, SoundInstance sound, int fadeTicks) {
+        if (sound instanceof TrackSoundInstance track && fading.contains(track)) {
+            // Vanilla asks again every tick while a replaced song is still fading.
+            if (cut) {
+                fading.remove(track);
+                sounds.stop(track);
+            }
+            return;
+        }
+        if (!cut && fadeOut(sound, fadeTicks)) return;
+        sounds.stop(sound);
+    }
+
+    private boolean fadeOut(SoundInstance sound, int fadeTicks) {
+        if (!(sound instanceof TrackSoundInstance track) || track.preview() || !fadesEnabled()) return false;
+        if (sound == paused || preview.active() || jukeboxHolding()) return false;
+        var handle = channel(sound);
+        if (handle == null || handle.isStopped()) return false;
+        while (fading.size() >= MAX_FADING) client.getSoundManager().stop(fading.removeFirst());
+        track.fade().fadeOut(fadeTicks);
+        fading.add(track);
+        fadeInUntil = ticks + fadeTicks + Fade.CROSSFADE_WINDOW_TICKS;
+        return true;
+    }
+
+    /** Stops every song that is still fading out (pause, stop, preview, mode switch). */
+    public void cutFades() {
+        if (fading.isEmpty()) return;
+        var tails = List.copyOf(fading);
+        fading.clear();
+        fadeInUntil = -1;
+        tails.forEach(client.getSoundManager()::stop);
+    }
+
+    /** Songs fading out right now (for tests and the self-test). */
+    public List<TrackSoundInstance> fading() { return List.copyOf(fading); }
+
+    private void tickFades() {
+        ticks++;
+        boolean changed = false;
+        for (var iterator = fading.iterator(); iterator.hasNext(); ) {
+            var track = iterator.next();
+            var handle = channel(track);
+            if (handle == null || handle.isStopped()) {
+                iterator.remove();
+                continue;
+            }
+            changed |= track.fade().tick();
+            if (track.fade().silent()) {
+                iterator.remove();
+                client.getSoundManager().stop(track);
+            }
+        }
+        if (current() instanceof TrackSoundInstance track && !fading.contains(track) && track.fade().moving()
+                && !track.fade().out() && !paused()) changed |= track.fade().tick();
+        if (changed) client.getSoundManager().refreshCategoryVolume(SoundSource.MUSIC);
+    }
+
     public void playlistChanged() {
         configureDeck();
         if (basic() && selected().isEmpty()) manager.stopPlaying();
@@ -105,11 +189,12 @@ public final class MusicDirector {
         configureDeck();
         if (current() instanceof TrackSoundInstance chosen && chosen.track().local() != null
                 && WhoStoppedTheMusic.LIBRARY.tracks().stream().noneMatch(t -> t.id().equals(chosen.track().id()) && t.playable())) {
-            manager.stopPlaying();
+            cutStop();
         }
     }
 
     public boolean holdTick() {
+        tickFades();
         boolean changed = mode != WhoStoppedTheMusic.settings().mode();
         syncMode();
         if (custom() && !changed) resolveCustom();
@@ -159,7 +244,10 @@ public final class MusicDirector {
             String id = activeDeck().next();
             track = WhoStoppedTheMusic.LIBRARY.find(id).orElseThrow();
         }
-        return new TrackSoundInstance(music(BASIC).sound().value().location(), track);
+        var chosen = new TrackSoundInstance(music(BASIC).sound().value().location(), track);
+        // Right after a fade-out the next song fades in, so the change is one smooth move.
+        if (fadesEnabled() && ticks <= fadeInUntil) chosen.fade().fadeIn(Fade.IN_TICKS);
+        return chosen;
     }
 
     public boolean canPrevious() { return playlist() && !stopped && activeDeck() != null && activeDeck().canPrevious(); }
@@ -277,6 +365,12 @@ public final class MusicDirector {
 
     public void togglePlayback() {
         preview.cancel();
+        if (current() instanceof TrackSoundInstance track && fading.contains(track)) {
+            // Pausing a song that is already fading away: just let it go now.
+            cutFades();
+            return;
+        }
+        cutFades();
         if (!active()) {
             next();
             return;
@@ -292,7 +386,7 @@ public final class MusicDirector {
     public void stop() {
         if (!playlist()) return;
         stopped = true;
-        manager.stopPlaying();
+        cutStop();
     }
 
     public void stopped() {
@@ -305,7 +399,8 @@ public final class MusicDirector {
         var handle = SoundChannels.get(client, source);
         if (handle != null) handle.execute(Channel::destroy);
         preview.failed(source);
-        if (current() == source) manager.stopPlaying();
+        fading.remove(source);
+        if (current() == source) cutStop();
     }
 
     private ChannelAccess.ChannelHandle channel() {

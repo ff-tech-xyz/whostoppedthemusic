@@ -31,6 +31,7 @@ public final class Preview {
         boolean same = playing(track.id());
         cancel();
         if (same || !track.playable()) return;
+        director.cutFades();
         background = director.current();
         pause(background, true);
         source = new TrackSoundInstance(Identifier.fromNamespaceAndPath("whostoppedthemusic", "preview"), track, true);

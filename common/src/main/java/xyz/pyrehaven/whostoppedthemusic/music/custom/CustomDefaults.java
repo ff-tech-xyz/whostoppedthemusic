@@ -58,6 +58,28 @@ public final class CustomDefaults {
                 weather, Optional.ofNullable(music), false);
     }
 
+    /**
+     * A group starts from its member biomes' defaults: their songs combined (a song shared by
+     * several members keeps its highest weight), the highest member priority, Interrupt if any
+     * member interrupts, and the first member's music timing.
+     */
+    public Default group(List<Default> members) {
+        if (members.isEmpty()) return defaults(2, true, false, false, Optional.empty(), true);
+        var songs = new java.util.LinkedHashMap<String, Integer>();
+        int priority = 1;
+        boolean interrupt = false;
+        for (var member : members) {
+            var config = member.config();
+            priority = Math.max(priority, config.priority());
+            interrupt |= config.interrupt();
+            for (var song : config.songs()) songs.merge(song.id(), song.weight(), Math::max);
+        }
+        var entries = songs.entrySet().stream().map(e -> new Deck.Entry(e.getKey(), e.getValue())).toList();
+        var first = members.getFirst();
+        return new Default(new ScenarioConfig(priority, true, interrupt, ScenarioConfig.Frequency.CONSTANT,
+                JukeboxSetting.PAUSE_MUSIC, false, 64, entries), first.music());
+    }
+
     private Default defaults(int priority, boolean active, boolean interrupt, boolean outside,
                              Optional<Music> music, boolean silent) {
         var songs = silent ? List.<Deck.Entry>of()
