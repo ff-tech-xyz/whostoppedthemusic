@@ -6,11 +6,11 @@ Open source, MIT. The bundled JLayer decoder keeps its LGPL 2.1 license · [Pyre
 
 A PyreHaven project by FF-Tech.
 
-Who Stopped The Music is a full soundtrack editor for Minecraft 26.1 through 26.4, on Fabric and NeoForge. Choose what music plays and when, using the game's soundtrack, music discs, or your own MP3 and OGG files.
+Who Stopped The Music is a full soundtrack editor for Minecraft 26.1 through 26.4.1, on Fabric and NeoForge. Choose what music plays and when, using the game's soundtrack, music discs, or your own MP3 and OGG files.
 
 Keep Minecraft's usual music choices with a few extra controls, build one playlist for the whole game, or give each biome and situation its own soundtrack.
 
-Press **M (rebindable)** to open the editor, or click the cassette in the bottom-left corner of the title or pause menu. Change the key in **Controls → Who Stopped The Music**. Click the mode button to switch between **Vanilla**, **Basic** and **Custom**.
+Press **M (rebindable)** to open the editor, or click the cassette in the bottom-left corner of the title or pause menu. Change the key in **Controls → Who Stopped The Music**. Pick **Vanilla**, **Basic** or **Custom** from the tabs at the top of the screen.
 
 *The music controls have moved in. Bottom-left, rent-free.*
 
@@ -30,7 +30,7 @@ You can start music, pause and resume the current song, or skip it and let Minec
 
 Basic mode gives you one music pool for the whole game, including the title screen and every dimension. Select the songs you want from the soundtrack, music discs and your imported files; those are the songs that play wherever you go.
 
-Search by song or artist, select individual tracks, or use **Select All** and remove the ones you don't want. Turn Shuffle on for shuffled playback, or off to play your selection in order.
+Search by song or artist, select individual tracks, or use **Select All** and remove the ones you don't want. Each song is one line: tick it to add it to your selection, or press its play button to hear it now. Turn the **Shuffle** switch on for shuffled playback, or off to play your selection in order.
 
 Basic includes the same volume, frequency and jukebox settings as Vanilla, along with Previous, Next and Stop controls. You can also play a song directly from the browser without adding it to your selection.
 
@@ -62,6 +62,10 @@ Alongside biomes, the **Misc** section includes:
 
 Open a scenario, then drag songs from the library into its music list. Each song has its own weight, so you can make favourites more likely without removing the rest.
 
+Biomes and groups have **Day | Night** tabs above their song list. Leave Night empty and the day songs play all the time; add songs to Night and they play from dusk to dawn instead (whenever Minecraft considers it dark outside; the Nether and the End have no night). **Clear night** goes back to the day songs.
+
+Use **+ New group** to give several biomes one shared soundtrack, for example Birch Forest and Taiga. Name the group, pick its biomes, and set its songs, night songs, priority, Interrupt, Frequency and Jukebox once. Walking from one biome of a group into another never restarts the song. A biome in a group uses the group's music; its own settings come back if you take it out of the group. Groups appear under **My groups**, and grouped biomes say which group they're in.
+
 *Featherfall has been promoted to forest management.*
 
 ![Flower Forest editor with its song list and selected song weight](docs/images/flower-forest.webp)
@@ -77,6 +81,10 @@ Open a scenario, then drag songs from the library into its music list. Each song
 Basic mode also has **Stop**, which keeps the music silent until you start it again or restart the game.
 
 The **Music** slider controls the same Music volume setting as Minecraft's own sound options; it isn't a separate volume control stacked on top. It changes background music without changing sound effects or jukebox volume. Minecraft's **Music Toast** setting controls the song-change notification, including notifications for imported songs.
+
+### Smooth fades
+
+With **Smooth fades** on (the default), Basic and Custom fade the old song out when the music changes, whether you skip a song or walk into a biome or situation with other music, and fade the next song in. Turn the switch off to cut straight to the next song as before. Stop, Pause and previews always act at once. Vanilla mode keeps Minecraft's own behaviour.
 
 ### Frequency
 
@@ -116,7 +124,7 @@ Custom can use a different jukebox setting for each scenario.
 
 **Preview** plays up to three seconds from the middle of a song, then resumes your background music.
 
-**Reset** restores the scenario's default songs. **Copy** replaces its songs and weights with those from another scenario. Neither changes its other settings.
+**Copy** replaces the open list's songs and weights with those from another scenario. **Reset** restores the scenario's default songs (on the Night tab it's **Clear night**); it asks for a second click because it throws your edits away. Neither changes other settings.
 
 Frequency and Jukebox on the main Custom screen affect the currently winning scenarios. Right-click either control and confirm to apply its displayed value to every scenario, including biomes discovered later.
 
@@ -134,7 +142,7 @@ Removing a song from a scenario only removes that list entry. Removing it from t
 
 ## Installation
 
-One jar works everywhere: **Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3 and 26.4**, on **Fabric** or **NeoForge**. Download the same file whichever you use.
+One jar works everywhere: **Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1**, on **Fabric** or **NeoForge**. Download the same file whichever you use.
 
 - **Fabric:** Fabric Loader 0.19.5+ (0.20+ on 26.4, which its Fabric API needs) and Fabric API (any version for your Minecraft version).
 - **NeoForge:** any NeoForge release for your Minecraft version.
