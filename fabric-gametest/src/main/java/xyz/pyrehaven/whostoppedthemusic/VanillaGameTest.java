@@ -28,16 +28,17 @@ final class VanillaGameTest {
     static void checkSharedControls(ClientGameTestContext context, Path settingsFile) {
         double master = context.computeOnClient(client -> client.options.getSoundSourceOptionInstance(SoundSource.MASTER).get());
         var toast = context.computeOnClient(client -> client.options.musicToast().get());
+        // V3: the mode is a row of tabs; each tab selects its mode directly.
+        context.clickScreenButton("whostoppedthemusic.mode.basic");
+        context.runOnClient(client -> {
+            check(WhoStoppedTheMusic.settings().mode() == Mode.BASIC, "Basic tab selects Basic");
+        });
+        context.clickScreenButton("whostoppedthemusic.mode.custom");
+        context.runOnClient(client -> check(WhoStoppedTheMusic.settings().mode() == Mode.CUSTOM, "Custom tab selects Custom"));
         context.clickScreenButton("whostoppedthemusic.mode.vanilla");
         context.runOnClient(client -> {
-            check(WhoStoppedTheMusic.settings().mode() == Mode.BASIC, "mode cycles to Basic");
-        });
-        context.clickScreenButton("whostoppedthemusic.mode.basic");
-        context.runOnClient(client -> check(WhoStoppedTheMusic.settings().mode() == Mode.CUSTOM, "mode cycles to Custom"));
-        context.clickScreenButton("whostoppedthemusic.mode.custom");
-        context.runOnClient(client -> {
-            check(WhoStoppedTheMusic.settings().mode() == Mode.VANILLA, "mode cycles back to Vanilla");
-            check(Screens.getWidgets(Compat.screen(client)).size() == 8, "only tape, mode, frequency, jukebox, transports, music volume and Done");
+            check(WhoStoppedTheMusic.settings().mode() == Mode.VANILLA, "Vanilla tab selects Vanilla");
+            check(Screens.getWidgets(Compat.screen(client)).size() == 10, "only tape, three mode tabs, frequency, jukebox, transports, music volume and Done");
         });
         var frequency = context.computeOnClient(client -> client.options.musicFrequency().get());
         clickWidget(context, namedWidget(context, "Frequency:"));

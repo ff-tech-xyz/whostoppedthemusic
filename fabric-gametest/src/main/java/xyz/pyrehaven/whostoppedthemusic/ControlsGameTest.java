@@ -178,8 +178,8 @@ final class ControlsGameTest {
         clickWidget(context, context.computeOnClient(client -> (AbstractWidget) trackList(Compat.screen(client)).children().getFirst().children().getLast()));
         context.waitFor(client -> channelState(client, MusicDirector.get(client).current(), true).join());
         context.runOnClient(client -> check(MusicDirector.get(client).metadata().equals(Track.metadata(Component.literal("Lena Raine - Pigstep"))), "row Play starts selected track"));
-        clickWidget(context, namedWidget(context, "<", Theme.BASIC_TOP));
-        clickWidget(context, namedWidget(context, ">", Theme.BASIC_TOP));
+        clickWidget(context, namedWidget(context, "Hide song browser", Theme.BASIC_TOP));
+        clickWidget(context, namedWidget(context, "Show song browser", Theme.BASIC_TOP));
         context.getInput().resizeWindow(320, 240);
         context.waitTicks(3);
         assertWidgetsFit(context);

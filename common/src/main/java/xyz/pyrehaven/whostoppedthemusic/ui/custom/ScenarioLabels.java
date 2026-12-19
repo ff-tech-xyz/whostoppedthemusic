@@ -2,6 +2,8 @@ package xyz.pyrehaven.whostoppedthemusic.ui.custom;
 
 import java.util.List;
 import net.minecraft.network.chat.Component;
+import xyz.pyrehaven.whostoppedthemusic.Settings;
+import xyz.pyrehaven.whostoppedthemusic.WhoStoppedTheMusic;
 import xyz.pyrehaven.whostoppedthemusic.music.TrackNames;
 import xyz.pyrehaven.whostoppedthemusic.music.custom.ScenarioId;
 
@@ -10,10 +12,12 @@ public final class ScenarioLabels {
     private ScenarioLabels() {}
 
     public static Component name(ScenarioId id) {
-        return id.kind() == ScenarioId.Kind.SPECIAL
-                ? Component.translatable("whostoppedthemusic.scenario." + id.id())
-                : Component.translatableWithFallback("biome." + id.id().replace(':', '.').replace('/', '.'),
-                        TrackNames.prettify(id.id()));
+        return switch (id.kind()) {
+            case SPECIAL -> Component.translatable("whostoppedthemusic.scenario." + id.id());
+            case GROUP -> Component.literal(WhoStoppedTheMusic.settings().group(id.id()).map(Settings.Group::name).orElse(id.id()));
+            case BIOME -> Component.translatableWithFallback("biome." + id.id().replace(':', '.').replace('/', '.'),
+                    TrackNames.prettify(id.id()));
+        };
     }
 
     public static Component names(List<ScenarioId> ids) {

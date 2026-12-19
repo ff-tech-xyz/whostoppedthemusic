@@ -66,10 +66,13 @@ final class BasicGameTest {
         });
         context.waitTicks(2);
         context.runOnClient(client -> {
+            // V3: compact one-line rows fill the list height (many songs visible, select and play on one line).
             var rows = list.children().stream().filter(row -> !row.children().isEmpty()).toList();
-            check(rows.get(0).getY() < list.getY() && rows.get(0).getY() + rows.get(0).getHeight() > list.getY(), "previous cassette clipped above");
-            check(rows.get(1).getY() >= list.getY() && rows.get(1).getY() + rows.get(1).getHeight() <= list.getBottom(), "main cassette fully visible");
-            check(rows.get(2).getY() < list.getBottom() && rows.get(2).getY() + rows.get(2).getHeight() > list.getBottom(), "next cassette clipped below");
+            check(rows.get(0).getY() < list.getY() && rows.get(0).getY() + rows.get(0).getHeight() > list.getY(), "previous row clipped above");
+            long visible = rows.stream().filter(r -> r.getY() >= list.getY() && r.getY() + r.getHeight() <= list.getBottom()).count();
+            check(visible >= 5, "compact rows: at least five whole songs visible, saw " + visible);
+            check(rows.get(1).getHeight() == Theme.COMPACT_ROW, "compact song rows");
+            check(rows.stream().anyMatch(r -> r.getY() < list.getBottom() && r.getY() + r.getHeight() > list.getBottom()), "next row clipped below");
         });
         context.getInput().setCursorPos(0, 0);
         context.takeScreenshot("basic-ui-expanded");
@@ -92,17 +95,17 @@ final class BasicGameTest {
             list.setScrollAmount(list.children().getFirst().getHeight());
         });
         double savedScroll = context.computeOnClient(client -> list.scrollAmount());
-        clickWidget(context, namedWidget(context, "<", Theme.BASIC_TOP));
+        clickWidget(context, namedWidget(context, "Hide song browser", Theme.BASIC_TOP));
         context.waitTicks(2);
         assertWidgetsFit(context);
         context.runOnClient(client -> {
             check(Screens.getWidgets(Compat.screen(client)).stream().noneMatch(TrackList.class::isInstance), "collapsed browser removed from input and render tree");
-            var mode = Screens.getWidgets(Compat.screen(client)).stream().filter(w -> w.getMessage().getString().equals("Basic")).findFirst().orElseThrow();
-            check(Math.abs(mode.getX() + mode.getWidth() / 2.0 - Compat.screen(client).width / 2.0) <= 1, "collapsed player centered");
+            var frequency = Screens.getWidgets(Compat.screen(client)).stream().filter(w -> w.getMessage().getString().startsWith("Frequency")).findFirst().orElseThrow();
+            check(Math.abs(frequency.getX() + frequency.getWidth() / 2.0 - Compat.screen(client).width / 2.0) <= 1, "collapsed player centered");
         });
         context.getInput().setCursorPos(0, 0);
         context.takeScreenshot("basic-ui-collapsed");
-        clickWidget(context, namedWidget(context, ">", Theme.BASIC_TOP));
+        clickWidget(context, namedWidget(context, "Show song browser", Theme.BASIC_TOP));
         context.runOnClient(client -> {
             check(searchBox(Compat.screen(client)).getValue().equals("  C418  "), "collapse restores exact query");
             check(trackList(Compat.screen(client)) == list && Math.abs(list.scrollAmount() - savedScroll) < 1, "collapse restores same browser and scroll");
@@ -159,7 +162,7 @@ final class BasicGameTest {
         context.runOnClient(client -> check(MusicDirector.get(client).selected().size() == WhoStoppedTheMusic.LIBRARY.tracks().size(), "Select All restores library"));
         context.getInput().setCursorPos(0, 0);
         context.takeScreenshot("basic-ui-small-expanded");
-        clickWidget(context, namedWidget(context, "<", Theme.BASIC_TOP));
+        clickWidget(context, namedWidget(context, "Hide song browser", Theme.BASIC_TOP));
         context.waitTicks(2);
         assertWidgetsFit(context);
         context.takeScreenshot("basic-ui-small-collapsed");
@@ -192,7 +195,7 @@ final class BasicGameTest {
             });
             context.getInput().pressKey(InputConstants.KEY_M);
             context.waitForScreen(MusicScreen.class);
-            clickWidget(context, namedWidget(context, "Vanilla"));
+            clickWidget(context, namedWidget(context, "Basic"));
             context.runOnClient(client -> {
                 var tracks = WhoStoppedTheMusic.LIBRARY.tracks();
                 check(tracks.size() > 50, "loaded soundtrack/disc library");
@@ -213,8 +216,7 @@ final class BasicGameTest {
             context.runOnClient(client -> check(MusicDirector.get(client).current() == carried, "same Basic source in another world"));
             context.getInput().pressKey(InputConstants.KEY_M);
             context.waitForScreen(MusicScreen.class);
-            context.clickScreenButton("whostoppedthemusic.mode.basic");
-            context.clickScreenButton("whostoppedthemusic.mode.custom");
+            context.clickScreenButton("whostoppedthemusic.mode.vanilla");
             context.runOnClient(client -> MusicDirector.get(client).next());
             context.waitFor(client -> MusicDirector.get(client).active() && !(MusicDirector.get(client).current()
                     instanceof TrackSoundInstance));

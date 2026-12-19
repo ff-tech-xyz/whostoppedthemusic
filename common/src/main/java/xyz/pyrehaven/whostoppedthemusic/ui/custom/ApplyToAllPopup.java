@@ -47,8 +47,8 @@ public final class ApplyToAllPopup extends Screen {
     }
     @Override @VersionGated("26.1-26.3") public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         Gui264.extractWithoutMouse(parent, graphics, delta);
-        graphics.fill(x, y, x + popupWidth, y + Theme.POPUP_HEIGHT, Theme.BLUE);
-        graphics.outline(x, y, popupWidth, Theme.POPUP_HEIGHT, Theme.ORANGE);
+        graphics.fill(x, y, x + popupWidth, y + Theme.POPUP_HEIGHT, Theme.RAISED);
+        graphics.outline(x, y, popupWidth, Theme.POPUP_HEIGHT, Theme.GLOW);
         graphics.text(font, title, x + Theme.GAP, y + Theme.GAP, Theme.TEXT, false);
     }
 

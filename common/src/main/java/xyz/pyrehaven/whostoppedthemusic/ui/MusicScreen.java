@@ -1,8 +1,10 @@
 package xyz.pyrehaven.whostoppedthemusic.ui;
 
 import java.lang.invoke.MethodHandles;
+import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import xyz.pyrehaven.whostoppedthemusic.Mode;
@@ -11,6 +13,7 @@ import xyz.pyrehaven.whostoppedthemusic.WhoStoppedTheMusic;
 import xyz.pyrehaven.whostoppedthemusic.music.MusicDirector;
 import xyz.pyrehaven.whostoppedthemusic.ui.custom.CustomPanel;
 import xyz.pyrehaven.whostoppedthemusic.ui.custom.ScenarioScreen;
+import xyz.pyrehaven.whostoppedthemusic.ui.widget.TabButton;
 import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
 import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
 import xyz.pyrehaven.whostoppedthemusic.compat.VersionGated;
@@ -25,6 +28,11 @@ public final class MusicScreen extends Screen {
     private MusicControls controls;
     private BasicPanel basicPanel;
     private CustomPanel customPanel;
+    private final OverflowText titleLine = new OverflowText();
+    private int titleRight;
+    private int vanillaDivider;
+    private int vanillaDividerX;
+    private int vanillaDividerWidth;
 
     public MusicScreen(Screen parent, Settings settings) {
         super(Component.translatable("whostoppedthemusic.screen.title"));
@@ -36,10 +44,11 @@ public final class MusicScreen extends Screen {
     protected void init() {
         contentWidth = Math.min(Theme.MAX_WIDTH, width - Theme.MARGIN * 2);
         left = (width - contentWidth) / 2;
+        modeTabs();
         if (settings.mode() == Mode.CUSTOM) {
             if (customPanel == null) customPanel = new CustomPanel(minecraft, settings,
-                    id -> Compat.setScreen(minecraft, new ScenarioScreen(this, settings, id)));
-            customPanel.layout(left, contentWidth, height, this::addRenderableWidget, this::changeMode);
+                    id -> Compat.setScreen(minecraft, new ScenarioScreen(this, settings, id)), this);
+            customPanel.layout(left, contentWidth, height, this::addRenderableWidget);
             doneButton();
             return;
         }
@@ -53,6 +62,7 @@ public final class MusicScreen extends Screen {
         int controlsWidth = available < Theme.VANILLA_NARROW_THRESHOLD ? Theme.BASIC_PLAYER_MIN : Theme.VANILLA_CONTROLS_WIDTH;
         int tapeWidth = available - controlsWidth - Theme.BASIC_VOLUME_SPACE - Theme.GAP * 3;
         int controlsX = x + tapeWidth + Theme.GAP * 2;
+        controlsX = Math.min(controlsX, x + available - Theme.BASIC_VOLUME_SPACE - Theme.GAP - controlsWidth);
         int y = Math.max(Theme.VANILLA_TOP, (height - Theme.VOLUME_HEIGHT) / 2);
         var director = MusicDirector.get(minecraft);
         var tapeSize = CassetteArtwork.size(tapeWidth, Theme.VOLUME_HEIGHT);
@@ -69,10 +79,16 @@ public final class MusicScreen extends Screen {
         };
         addRenderableWidget(tape);
         controls = new MusicControls(minecraft, settings);
-        controls.settings(controlsX, y, controlsWidth, this::addRenderableWidget, this::changeMode);
+        // Vanilla: settings on top, transport below a hairline, volume at the far right.
+        int groupHeight = Theme.ROW * 2 + Theme.GAP + Theme.CONTROL_HEIGHT;
+        int settingsY = y + (Theme.VOLUME_HEIGHT - groupHeight) / 2;
+        controls.settings(controlsX, settingsY, controlsWidth, this::addRenderableWidget);
         int transportWidth = (controlsWidth - Theme.GAP) / 2;
-        int transportY = y + Theme.ROW * 3 + Theme.GAP;
-        controls.transport(controlsX, transportY, transportWidth, this::addRenderableWidget);
+        int transportY = settingsY + Theme.ROW * 2 + Theme.GAP;
+        vanillaDivider = transportY - Theme.GAP;
+        vanillaDividerX = controlsX;
+        vanillaDividerWidth = controlsWidth;
+        controls.transport(controlsX, transportY, transportWidth, controlsWidth - transportWidth - Theme.GAP, this::addRenderableWidget);
         addRenderableWidget(new MusicVolumeSlider(minecraft, controlsX + controlsWidth + Theme.GAP, y, Theme.VOLUME_HEIGHT));
         updateTransport();
         doneButton();
@@ -85,12 +101,35 @@ public final class MusicScreen extends Screen {
                 if (Compat.screen(minecraft) == this) basicPanel.refreshSongs();
             });
         }
-        basicPanel.layout(left, contentWidth, height, this::addRenderableWidget, this::rebuildWidgets, this::changeMode);
+        basicPanel.layout(left, contentWidth, height, this::addRenderableWidget, this::rebuildWidgets);
     }
 
-    private void changeMode() {
+    /**
+     * Vanilla | Basic | Custom as tabs in the header, right-aligned beside the title. Every
+     * mode is visible and one click away; the active one is raised, bold and underlined in orange.
+     */
+    private void modeTabs() {
         var modes = Mode.values();
-        settings.setMode(modes[(settings.mode().ordinal() + 1) % modes.length]);
+        int tab = 0;
+        for (var mode : modes) tab = Math.max(tab, TabButton.fit(modeName(mode)));
+        int right = left + contentWidth - Theme.PADDING;
+        int tabsX = right - tab * modes.length;
+        titleRight = tabsX - Theme.GAP * 2;
+        for (int i = 0; i < modes.length; i++) {
+            var mode = modes[i];
+            var button = addRenderableWidget(new TabButton(tabsX + tab * i, Theme.HEADER_Y, i == modes.length - 1 ? right - tabsX - tab * i : tab,
+                    modeName(mode), i == 0, () -> settings.mode() == mode, () -> changeMode(mode)));
+            button.setTooltip(Tooltip.create(Theme.text("mode." + mode.name().toLowerCase(Locale.ROOT) + ".hint")));
+        }
+    }
+
+    private static Component modeName(Mode mode) {
+        return Component.translatable("whostoppedthemusic.mode." + mode.name().toLowerCase(Locale.ROOT));
+    }
+
+    private void changeMode(Mode mode) {
+        if (settings.mode() == mode) return;
+        settings.setMode(mode);
         MusicDirector.get(minecraft).syncMode();
         rebuildWidgets();
     }
@@ -132,7 +171,10 @@ public final class MusicScreen extends Screen {
         extractRenderState(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
     }
     @Override @VersionGated("26.1-26.3") public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        Theme.panelHeading(graphics, font, title, left, contentWidth, height);
+        Theme.panelHeading(graphics, font, title, left, contentWidth, height, titleRight, titleLine);
+        if (settings.mode() == Mode.VANILLA) Theme.divider(graphics, vanillaDividerX, vanillaDividerX + vanillaDividerWidth, vanillaDivider);
+        else if (settings.mode() == Mode.BASIC && basicPanel != null) basicPanel.decorate(graphics);
+        else if (customPanel != null) customPanel.decorate(graphics);
         updateTransport();
         SUPER_RENDER.invoke(this, graphics, mouseX, mouseY, delta);
     }

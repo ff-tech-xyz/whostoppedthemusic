@@ -30,8 +30,7 @@ final class BiomeUiGameTest {
             WhoStoppedTheMusic.settings().discoverBiomes(Map.of("removed:grove", "removed"));
         });
         openMusic(context);
-        click(context, "Vanilla");
-        click(context, "Basic");
+        click(context, "Custom");
         openBiome(context, "title-before-world");
         var menuEntries = context.computeOnClient(client -> MusicDirector.get(client).customPlayback().catalog().entries());
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);

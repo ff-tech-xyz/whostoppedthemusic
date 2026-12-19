@@ -16,6 +16,8 @@ public final class Toggle extends Button {
     private final Component label;
     private final Component caption;
     private final OverflowText line = new OverflowText();
+    private Component hint = Component.empty();
+    private Component shown;
 
     public Toggle(Component label, BooleanSupplier value, Runnable change) {
         this(label, label, value, change);
@@ -26,20 +28,47 @@ public final class Toggle extends Button {
         this.caption = caption;
         this.label = label;
         this.value = value;
+        describe();
+    }
+
+    /** An extra tooltip line that explains the setting. */
+    public Toggle hint(Component value) {
+        hint = value;
+        shown = null;
+        describe();
+        return this;
+    }
+
+    /** "Label: On/Off", for narration and tooltips. */
+    private boolean describe() {
+        boolean on = value.getAsBoolean();
+        var description = Component.translatable("whostoppedthemusic.setting_state", label,
+                Component.translatable(on ? "options.on" : "options.off"));
+        if (!description.equals(shown)) {
+            shown = description;
+            setMessage(description);
+            var tooltip = description.copy();
+            if (!hint.getString().isEmpty()) tooltip.append("\n").append(hint);
+            setTooltip(Tooltip.create(tooltip));
+        }
+        return on;
     }
 
     @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
         extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
     }
     @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        boolean on = value.getAsBoolean();
-        var description = Component.translatable("whostoppedthemusic.setting_state", label,
-                Component.translatable(on ? "options.on" : "options.off"));
-        setMessage(description);
-        setTooltip(Tooltip.create(description));
+        boolean on = describe();
         if (getWidth() > Theme.TOGGLE_WIDTH) {
-            Theme.scenarioContents(graphics, this, caption, line, getX() + Theme.GAP, getRight() - Theme.TOGGLE_WIDTH - Theme.GAP);
+            // The whole row is the click target; the caption sits left, the switch right.
+            Theme.buttonFrame(graphics, this);
+            var font = net.minecraft.client.Minecraft.getInstance().font;
+            line.draw(graphics, font, caption, getX() + Theme.GAP, getRight() - Theme.TOGGLE_WIDTH - Theme.GAP - Theme.ACCENT,
+                    getY() + (getHeight() - font.lineHeight) / 2 + Theme.BORDER, active ? Theme.TEXT : Theme.MUTED, false, false, isHovered());
+            Theme.toggle(graphics, getRight() - Theme.TOGGLE_WIDTH - Theme.ACCENT * 2,
+                    getY() + (getHeight() - Theme.TOGGLE_HEIGHT) / 2, on, false);
+            return;
         }
-        Theme.toggle(graphics, getRight() - Theme.TOGGLE_WIDTH, getY() + (getHeight() - Theme.TOGGLE_HEIGHT) / 2, on, isHovered() || isFocused());
+        Theme.toggle(graphics, getRight() - Theme.TOGGLE_WIDTH, getY() + (getHeight() - Theme.TOGGLE_HEIGHT) / 2, on, Theme.hot(this));
     }
 }

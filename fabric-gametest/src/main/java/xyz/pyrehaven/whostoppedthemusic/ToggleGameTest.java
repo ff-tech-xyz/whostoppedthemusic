@@ -25,8 +25,7 @@ final class ToggleGameTest {
         });
         context.getInput().pressKey(InputConstants.KEY_M);
         context.waitForScreen(MusicScreen.class);
-        context.clickScreenButton("whostoppedthemusic.mode.vanilla");
-        context.clickScreenButton("whostoppedthemusic.mode.basic");
+        context.clickScreenButton("whostoppedthemusic.mode.custom");
         context.runOnClient(client -> widgets(client).filter(EditBox.class::isInstance)
                 .map(EditBox.class::cast).findFirst().orElseThrow().setValue("Thunder"));
         context.waitTicks(3);

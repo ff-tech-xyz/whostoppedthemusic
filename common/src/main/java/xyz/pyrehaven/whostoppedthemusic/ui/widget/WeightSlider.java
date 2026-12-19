@@ -1,6 +1,5 @@
 package xyz.pyrehaven.whostoppedthemusic.ui.widget;
 
-import java.util.Locale;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -51,14 +50,18 @@ public final class WeightSlider extends AbstractWidget {
         extractWidgetRenderState(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
     }
     @Override @VersionGated("26.1-26.3") protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        setMessage(Component.translatable("whostoppedthemusic.weight_chance", weight.getAsInt(), total.getAsInt(),
-                String.format(Locale.ROOT, "%.1f", total.getAsInt() == 0 ? 0 : weight.getAsInt() * 100.0 / total.getAsInt())));
-        setTooltip(Tooltip.create(getMessage()));
+        var chance = WeightChance.of(weight.getAsInt(), total.getAsInt());
+        var message = Component.translatable("whostoppedthemusic." + chance.key(), chance.weight(), chance.percent());
+        if (!message.equals(getMessage())) {
+            setMessage(message);
+            setTooltip(Tooltip.create(message));
+        }
         int center = getY() + getHeight() / 2;
         int knob = getX() + Theme.GAP + (weight.getAsInt() - 1) * (getWidth() - Theme.GAP * 2) / 99;
-        graphics.fill(getX() + Theme.GAP, center - Theme.BORDER, getRight() - Theme.GAP, center + Theme.BORDER, Theme.BLUE);
+        graphics.fill(getX() + Theme.GAP, center - Theme.BORDER, getRight() - Theme.GAP, center + Theme.BORDER, active ? Theme.EDGE : Theme.MUTED);
+        if (active) graphics.fill(getX() + Theme.GAP, center - Theme.BORDER, knob, center + Theme.BORDER, Theme.ORANGE);
         graphics.fill(knob - Theme.ACCENT, getY() + Theme.BORDER, knob + Theme.ACCENT, getBottom() - Theme.BORDER,
-                active ? (isHovered() || isFocused()) ? Theme.TEXT : Theme.ORANGE : Theme.BLUE);
+                !active ? Theme.MUTED : Theme.hot(this) ? Theme.HOVER : Theme.TEXT);
     }
 
     @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }

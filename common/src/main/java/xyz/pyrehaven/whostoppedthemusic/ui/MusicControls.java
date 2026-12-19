@@ -23,6 +23,7 @@ import xyz.pyrehaven.whostoppedthemusic.music.custom.ScenarioConfig;
 import xyz.pyrehaven.whostoppedthemusic.music.custom.ScenarioId;
 import xyz.pyrehaven.whostoppedthemusic.ui.custom.ApplyToAllPopup;
 import xyz.pyrehaven.whostoppedthemusic.ui.custom.ScenarioLabels;
+import xyz.pyrehaven.whostoppedthemusic.ui.custom.Toggle;
 import xyz.pyrehaven.whostoppedthemusic.ui.widget.SettingButton;
 import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
 import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
@@ -40,6 +41,9 @@ public final class MusicControls {
     private SettingButton jukebox;
     private final Supplier<List<ScenarioId>> scenarios;
     private boolean conciseSettings;
+    private int dividerY = -1;
+    private int dividerLeft;
+    private int dividerRight;
 
     public MusicControls(Minecraft client, Settings settings) {
         this(client, settings, () -> {
@@ -54,10 +58,9 @@ public final class MusicControls {
         this.scenarios = scenarios;
     }
 
-    public void settings(int x, int y, int width, Consumer<AbstractWidget> add, Runnable changeMode) {
-        add.accept(Theme.button(x, y, width, text("mode." + settings.mode().name().toLowerCase(Locale.ROOT)),
-                button -> changeMode.run()));
-        scenarioSettings(x, y + Theme.ROW, width, add);
+    /** Frequency and Jukebox, one under the other. */
+    public void settings(int x, int y, int width, Consumer<AbstractWidget> add) {
+        scenarioSettings(x, y, width, add);
     }
 
     public void scenarioSettings(int x, int y, int width, Consumer<AbstractWidget> add) {
@@ -65,9 +68,14 @@ public final class MusicControls {
     }
 
     public void scenarioSettings(int x, int y, int width, Consumer<AbstractWidget> add, boolean concise) {
+        scenarioSettings(x, y, width, Theme.ROW, 0, add, concise);
+    }
+
+    /** Frequency at (x, y); Jukebox {@code dy} below and {@code dx} to the right. */
+    public void scenarioSettings(int x, int y, int width, int dy, int dx, Consumer<AbstractWidget> add, boolean concise) {
         conciseSettings = concise;
         var help = custom() ? text("apply_all_hint") : Component.empty();
-        frequency = new SettingButton(x, y, width, text("frequency_short"), help, frequencyLabel(), button -> {
+        frequency = new SettingButton(x, y, width, text("frequency_short"), help, frequencyLabel(), frequencyValue(), button -> {
             if (custom()) {
                 var values = ScenarioConfig.Frequency.values();
                 var value = values[(currentFrequency().ordinal() + 1) % values.length];
@@ -83,7 +91,7 @@ public final class MusicControls {
             var value = currentFrequency();
             Compat.setScreen(client, new ApplyToAllPopup(Compat.screen(client), frequency, () -> settings.applyFrequencyToAll(value)));
         });
-        jukebox = new SettingButton(x, y + Theme.ROW, width, text("jukebox_short"), help, jukeboxLabel(), button -> {
+        jukebox = new SettingButton(x + dx, y + dy, width, text("jukebox_short"), help, jukeboxLabel(), jukeboxValue(), button -> {
             if (custom()) {
                 var value = currentJukebox().next();
                 editScenarios(c -> c.withJukebox(value));
@@ -123,35 +131,49 @@ public final class MusicControls {
 
     public void updateSettings() {
         if (frequency == null) return;
-        frequency.label(frequencyLabel());
-        jukebox.label(jukeboxLabel());
+        frequency.label(frequencyLabel(), frequencyValue());
+        jukebox.label(jukeboxLabel(), jukeboxValue());
         frequency.active = jukebox.active = !custom() || !scenarios.get().isEmpty();
     }
 
-    /** The same right-hand player on Basic and Custom, not two look-alike layouts. */
-    public void player(int x, int y, int width, int bottom, Consumer<AbstractWidget> add, Runnable changeMode) {
+    /**
+     * The same right-hand player on Basic and Custom, on one grid (GAP 6, rows of 26):
+     * settings (Frequency, Jukebox, Smooth fades), a hairline, then transport (Previous, Play,
+     * Next; Basic adds Stop and Shuffle, Custom names what's playing) and the current cassette.
+     * The Music volume slider stands at the far right.
+     */
+    public void player(int x, int y, int width, int bottom, Consumer<AbstractWidget> add) {
         var director = MusicDirector.get(client);
-        settings(x, y, width, add, changeMode);
+        settings(x, y, width, add);
+        var fades = new Toggle(text("fades_short"), text("fades"), settings::fades, () -> settings.setFades(!settings.fades()));
+        fades.hint(text("fades_hint"));
+        fades.setRectangle(width, Theme.CONTROL_HEIGHT, x, y + Theme.ROW * 2);
+        add.accept(fades);
         int third = (width - Theme.GAP * 2) / 3;
         int transportY = y + Theme.ROW * 3;
+        dividerY = transportY - Theme.GAP / 2 - Theme.BORDER;
+        dividerLeft = x;
+        dividerRight = x + width;
         previous = new TransportButton(x, transportY, third, TransportButton.Action.PREVIOUS, director::previous);
         add.accept(previous);
-        transport(x + third + Theme.GAP, transportY, third, add);
+        transport(x + third + Theme.GAP, transportY, width - third * 2 - Theme.GAP * 2, third, add);
         int tapeY = transportY + Theme.ROW;
         if (!custom()) {
-            stop = Theme.button(x, tapeY, Theme.BASIC_STOP_WIDTH, text("stop"), button -> {
+            int stopWidth = Math.min(Theme.BASIC_STOP_WIDTH, client.font.width(text("stop")) + Theme.GAP * 2);
+            stop = Theme.button(x, tapeY, stopWidth, text("stop"), button -> {
                 director.stop();
                 update();
             });
             stop.setTooltip(Tooltip.create(text("stop")));
             add.accept(stop);
-            add.accept(Theme.button(x + Theme.BASIC_STOP_WIDTH + Theme.GAP, tapeY,
-                    width - Theme.BASIC_STOP_WIDTH - Theme.GAP, shuffleLabel(), button -> {
+            // The same on/off switch as Smooth fades, Interrupt and Active.
+            var shuffle = new Toggle(text("shuffle_short"), text("shuffle_short"), settings::shuffle, () -> {
                 settings.setShuffle(!settings.shuffle());
                 director.playlistChanged();
-                button.setMessage(shuffleLabel());
-            }));
-            tapeY += Theme.ROW - Theme.GAP + Theme.ACCENT;
+            });
+            shuffle.setRectangle(width - stopWidth - Theme.GAP, Theme.CONTROL_HEIGHT, x + stopWidth + Theme.GAP, tapeY);
+            add.accept(shuffle);
+            tapeY += Theme.ROW;
         } else {
             var caption = new Button(x, tapeY, width, Theme.LINE, Component.empty(), button -> {}, supplier -> supplier.get()) {
                 private final OverflowText line = new OverflowText();
@@ -162,9 +184,11 @@ public final class MusicControls {
                     var ids = scenarios.get();
                     var label = text("scenario.now", ScenarioLabels.names(ids));
                     if (!ids.isEmpty() && !ScenarioLabels.fixed(ids.getFirst())) label.append(text("scenario.priority", config(ids.getFirst()).priority()));
+                    var resolution = MusicDirector.get(client).customPlayback().resolution();
+                    if (resolution != null && resolution.night()) label.append(text("scenario.at_night"));
                     setMessage(label);
                     setTooltip(Tooltip.create(label));
-                    line.draw(graphics, client.font, label, getX(), getRight(), getY(), Theme.TEXT, true, false, isHovered());
+                    line.draw(graphics, client.font, label, getX(), getRight(), getY(), Theme.ARTIST, true, false, isHovered());
                 }
             };
             add.accept(caption);
@@ -186,17 +210,23 @@ public final class MusicControls {
         update();
     }
 
-    private Component shuffleLabel() {
-        return Component.translatable("whostoppedthemusic.shuffle", Component.translatable(settings.shuffle() ? "options.on" : "options.off"));
+    /** Hairline between the settings and transport groups (drawn under the widgets). */
+    public void decorate(GuiGraphicsExtractor graphics) {
+        if (dividerY >= 0) Theme.divider(graphics, dividerLeft, dividerRight, dividerY);
     }
 
     public void transport(int x, int y, int width, Consumer<AbstractWidget> add) {
+        transport(x, y, width, width, add);
+    }
+
+    /** Play/Pause ({@code width} wide) and Next ({@code nextWidth} wide) side by side. */
+    public void transport(int x, int y, int width, int nextWidth, Consumer<AbstractWidget> add) {
         var director = MusicDirector.get(client);
         primary = new TransportButton(x, y, width, TransportButton.Action.PLAY, () -> {
             director.togglePlayback();
             update();
         });
-        next = new TransportButton(x + width + Theme.GAP, y, width, TransportButton.Action.NEXT, () -> {
+        next = new TransportButton(x + width + Theme.GAP, y, nextWidth, TransportButton.Action.NEXT, () -> {
             director.next();
             update();
         });
@@ -214,6 +244,15 @@ public final class MusicControls {
         primary.action(!director.active() ? TransportButton.Action.PLAY
                 : director.paused() ? TransportButton.Action.RESUME : TransportButton.Action.PAUSE);
         next.active = director.canNext();
+    }
+
+    private Component frequencyValue() {
+        return custom() ? MusicManager.MusicFrequency.valueOf(currentFrequency().name()).caption()
+                : client.options.musicFrequency().get().caption();
+    }
+
+    private Component jukeboxValue() {
+        return text("jukebox." + (custom() ? currentJukebox() : settings.jukebox()).name().toLowerCase(Locale.ROOT));
     }
 
     private Component frequencyLabel() {

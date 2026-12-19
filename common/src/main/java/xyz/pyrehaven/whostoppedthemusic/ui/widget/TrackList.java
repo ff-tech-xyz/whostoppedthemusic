@@ -22,6 +22,7 @@ import xyz.pyrehaven.whostoppedthemusic.music.MusicDirector;
 import xyz.pyrehaven.whostoppedthemusic.music.Track;
 import xyz.pyrehaven.whostoppedthemusic.music.TrackNames;
 import xyz.pyrehaven.whostoppedthemusic.ui.CassetteArtwork;
+import xyz.pyrehaven.whostoppedthemusic.ui.OverflowText;
 import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
 import xyz.pyrehaven.whostoppedthemusic.ui.TransportButton;
 import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
@@ -128,14 +129,22 @@ public final class TrackList extends SmoothList<TrackList.Row> {
 
     public void layout(int x, int y, int width, int height) {
         double position = scrollAmount() / rowHeight;
-        int newRowHeight = drag != null ? Theme.LIBRARY_ROW : Math.max(height * 2 / 3, Theme.LABEL_MIN_TAPE_HEIGHT + Theme.GAP
-                + (songs == null && width < Theme.TRACK_SIDE_CONTROLS_MIN ? Theme.ROW : 0));
+        int newRowHeight = drag != null ? Theme.LIBRARY_ROW : compact() ? Theme.COMPACT_ROW
+                : Math.max(height * 2 / 3, Theme.LABEL_MIN_TAPE_HEIGHT + Theme.GAP);
         updateSizeAndPosition(width, height, x, y);
         if (rowHeight != newRowHeight) {
             rowHeight = newRowHeight;
             filter(query);
         }
         setScrollAmount(position * rowHeight);
+    }
+
+    /** The Basic picker and Add music: one line per song, not full cassettes. */
+    private boolean compact() { return songs == null && drag == null; }
+
+    private void toggleTick(Track track) {
+        settings.setTicked(track.id(), !settings.ticked(track.id()));
+        MusicDirector.get(minecraft).playlistChanged();
     }
 
     private static Track.Kind libraryKind(Track track) {
@@ -164,10 +173,17 @@ public final class TrackList extends SmoothList<TrackList.Row> {
             this.track = track;
             this.title = title;
             this.songId = songId;
-            tick = Theme.button(0, 0, Theme.CONTROL_HEIGHT, Component.empty(), button -> {
-                settings.setTicked(track.id(), !settings.ticked(track.id()));
-                MusicDirector.get(minecraft).playlistChanged();
-            });
+            tick = new Button(0, 0, Theme.CONTROL_HEIGHT, Theme.CONTROL_HEIGHT, title, button -> toggleTick(track), supplier -> supplier.get()) {
+                @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
+                    extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
+                }
+                @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+                    boolean picked = settings.ticked(track.id());
+                    setMessage(Component.translatable("whostoppedthemusic.setting_state", title,
+                            Component.translatable(picked ? "whostoppedthemusic.picked" : "whostoppedthemusic.not_picked")));
+                    Theme.checkbox(graphics, getX(), getY(), getHeight(), picked, Theme.hot(this));
+                }
+            };
             play = remove == null ? new TransportButton(0, 0, Theme.TRACK_PLAY_WIDTH, TransportButton.Action.PLAY,
                     () -> MusicDirector.get(minecraft).play(track))
                     : Theme.button(0, 0, Theme.TRACK_REMOVE_WIDTH, Component.translatable("whostoppedthemusic.remove"),
@@ -175,14 +191,32 @@ public final class TrackList extends SmoothList<TrackList.Row> {
             tape = new Button(0, 0, Theme.CONTROL_HEIGHT, Theme.CONTROL_HEIGHT, title, button -> {
                 if (songs != null) selectSong(songId);
                 else if (drag != null && !contains.test(songId)) drag.accept(track);
+                else if (compact() && remove == null && track != null) toggleTick(track);
             }, supplier -> supplier.get()) {
                 private final CassetteArtwork artwork = new CassetteArtwork();
+                private final OverflowText line = new OverflowText();
                 @VersionGated("26.4+") protected void extractContents(GuiGraphicsExtractor graphics) {
                     extractContents(graphics, Gui264.mouseX(graphics), Gui264.mouseY(graphics), Gui264.partialTicks(graphics));
                 }
                 @Override @VersionGated("26.1-26.3") protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
                     if (drag != null) {
                         artwork.drawCase(graphics, this, track, contains.test(songId));
+                    } else if (compact() && track != null) {
+                        // Text only: the row behind draws the pick, hover and playing states.
+                        var font = minecraft.font;
+                        boolean playing = MusicDirector.get(minecraft).playing(track);
+                        var label = playing ? Component.translatable("whostoppedthemusic.scenario.playing_prefix").append(title)
+                                .withStyle(style -> style.withBold(true)) : title.copy();
+                        if (!track.playable()) label.append(Component.translatable("whostoppedthemusic.cant_play_suffix"));
+                        var description = track.metadata().description();
+                        if (playing) description = description.copy().append(Component.translatable("whostoppedthemusic.scenario.playing"));
+                        if (!description.equals(getMessage())) {
+                            setMessage(description);
+                            setTooltip(Tooltip.create(description));
+                        }
+                        line.draw(graphics, font, label, getX() + Theme.GAP, getRight() - Theme.GAP,
+                                getY() + (getHeight() - font.lineHeight) / 2 + Theme.BORDER,
+                                track.playable() ? Theme.TEXT : Theme.MUTED, false, false, isHovered());
                     } else if (track == null) artwork.drawMissing(graphics, this, title);
                     else artwork.drawTrack(graphics, this, track, MusicDirector.get(minecraft));
                     if (songs != null && songId.equals(focusedId)) graphics.outline(getX(), getY(), getWidth(), getHeight(), Theme.ORANGE);
@@ -201,8 +235,10 @@ public final class TrackList extends SmoothList<TrackList.Row> {
         }
         @Override @VersionGated("26.1-26.3") public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float delta) {
             if (songId == null) {
-                graphics.text(minecraft.font, title, getContentX(), getContentY() + Theme.GAP / 2,
-                        drag != null ? Theme.TEXT : Theme.ORANGE, drag == null);
+                // Section titles: bold text over a hairline; orange stays for picked/playing.
+                graphics.text(minecraft.font, title.copy().withStyle(style -> style.withBold(true)), getContentX() + Theme.GAP,
+                        getContentY() + Theme.GAP / 2, Theme.TEXT, false);
+                Theme.divider(graphics, getContentX(), getContentRight(), getContentY() + Theme.GAP / 2 + minecraft.font.lineHeight + Theme.ACCENT);
                 return;
             }
             if (songs != null || drag != null) {
@@ -217,16 +253,20 @@ public final class TrackList extends SmoothList<TrackList.Row> {
                 graphics.pose().popMatrix();
                 return;
             }
-            boolean narrow = getContentWidth() < Theme.TRACK_SIDE_CONTROLS_MIN;
-            int leftSpace = remove == null ? Theme.CONTROL_HEIGHT + Theme.TRACK_TEXT_GAP : 0;
-            int tapeX = narrow ? getContentX() : getContentX() + leftSpace;
-            int tapeWidth = narrow ? getContentWidth() : getContentWidth() - leftSpace - play.getWidth() - Theme.TRACK_TEXT_GAP;
-            int tapeHeight = getContentHeight() - Theme.GAP - (narrow ? Theme.ROW : 0);
-            tape.setRectangle(tapeWidth, tapeHeight, tapeX, getContentY());
-            int controlY = narrow ? getContentY() + tapeHeight + Theme.GAP : getContentY() + (tapeHeight - Theme.CONTROL_HEIGHT) / 2;
-            tick.setPosition(getContentX(), controlY);
+            // One line: [pick] [song name ............] [play] (Add music: [song name ...] [Remove]).
+            int x = getContentX();
+            int controlY = getContentY() + (getContentHeight() - Theme.CONTROL_HEIGHT) / 2;
+            boolean picked = remove == null && settings.ticked(track.id());
+            boolean playing = MusicDirector.get(minecraft).playing(track);
+            Theme.rowBackground(graphics, x, controlY, getContentWidth(), Theme.CONTROL_HEIGHT, picked,
+                    Theme.hot(tape) || remove == null && Theme.hot(tick), playing);
             play.setPosition(getContentRight() - play.getWidth(), controlY);
-            tick.setMessage(Component.literal(settings.ticked(track.id()) ? "x" : ""));
+            int tapeX = x;
+            if (remove == null) {
+                tick.setRectangle(Theme.CONTROL_HEIGHT, Theme.CONTROL_HEIGHT, x + Theme.ACCENT, controlY);
+                tapeX = tick.getRight();
+            }
+            tape.setRectangle(play.getX() - tapeX, Theme.CONTROL_HEIGHT, tapeX, controlY);
             play.active = remove != null || track.playable();
             if (remove == null && !track.playable()) {
                 var unavailable = Component.translatable("whostoppedthemusic.cant_play", track.title());
@@ -234,8 +274,8 @@ public final class TrackList extends SmoothList<TrackList.Row> {
                 play.setTooltip(Tooltip.create(unavailable));
             }
             if (remove == null) Gui264.extract(tick, graphics, mouseX, mouseY, delta);
-            Gui264.extract(play, graphics, mouseX, mouseY, delta);
             Gui264.extract(tape, graphics, mouseX, mouseY, delta);
+            Gui264.extract(play, graphics, mouseX, mouseY, delta);
         }
 
         @Override public List<? extends GuiEventListener> children() { return songId == null ? List.of() : songs != null || drag != null ? List.of(tape) : remove == null ? List.of(tick, tape, play) : List.of(tape, play); }

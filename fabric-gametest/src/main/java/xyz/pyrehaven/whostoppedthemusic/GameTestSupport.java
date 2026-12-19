@@ -22,6 +22,7 @@ import xyz.pyrehaven.whostoppedthemusic.mixin.SoundManagerAccessor;
 import xyz.pyrehaven.whostoppedthemusic.ui.CassetteWidget;
 import xyz.pyrehaven.whostoppedthemusic.ui.MusicScreen;
 import xyz.pyrehaven.whostoppedthemusic.ui.MusicVolumeSlider;
+import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
 import xyz.pyrehaven.whostoppedthemusic.ui.TransportButton;
 import xyz.pyrehaven.whostoppedthemusic.ui.widget.TrackList;
 import xyz.pyrehaven.whostoppedthemusic.compat.Compat;
@@ -137,12 +138,15 @@ final class GameTestSupport {
             var widgets = Screens.getWidgets(screen);
             if (screen instanceof MusicScreen && WhoStoppedTheMusic.settings().mode() == Mode.VANILLA) {
                 var tape = widgets.stream().filter(w -> w instanceof Button && !(w instanceof TransportButton) && w.getHeight() > 20).findFirst().orElseThrow();
+                // V3: mode tabs in the header; the controls column starts with Frequency.
                 var mode = namedWidgetOnClient(screen, "Vanilla");
+                var frequency = widgets.stream().filter(w -> w.getMessage().getString().startsWith("Frequency:")).findFirst().orElseThrow();
+                var jukebox = widgets.stream().filter(w -> w.getMessage().getString().startsWith("Jukebox:")).findFirst().orElseThrow();
                 var volume = widgets.stream().filter(MusicVolumeSlider.class::isInstance).findFirst().orElseThrow();
                 check(volume instanceof MusicVolumeSlider, "vertical Music-only control at far right");
-                check(tape.getRight() < mode.getX() && mode.getRight() < volume.getX(), "left tape, right controls, far-right volume");
-                check(widgets.stream().filter(w -> w.getMessage().getString().startsWith("Frequency:")).findFirst().orElseThrow().getY() > mode.getY() && widgets.stream().filter(w -> w.getMessage().getString().startsWith("Jukebox:")).findFirst().orElseThrow().getY() > widgets.stream().filter(w -> w.getMessage().getString().startsWith("Frequency:")).findFirst().orElseThrow().getY(),
-                        "Frequency and Jukebox below mode");
+                check(tape.getRight() < frequency.getX() && frequency.getRight() < volume.getX(), "left tape, right controls, far-right volume");
+                check(mode.getBottom() <= Theme.BASIC_TOP && mode.getBottom() < tape.getY() && mode.getBottom() < volume.getY(), "mode tabs sit in the header");
+                check(jukebox.getY() > frequency.getY(), "Jukebox below Frequency");
             }
             for (int i = 0; i < widgets.size(); i++) {
                 var a = widgets.get(i);

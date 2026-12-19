@@ -63,11 +63,15 @@ public final class CassetteArtwork {
         if (included) full = full.copy().append(Component.translatable("whostoppedthemusic.in_list"));
         widget.setMessage(full);
         widget.setTooltip(Tooltip.create(full));
+        boolean hot = widget.isHovered() || widget.isFocused();
+        // Blue case, dark label. The spine turns orange (with a check mark) only when this song
+        // is already in the list; the song that's playing gets an orange outline.
         graphics.fill(x, y, x + w, y + h, Theme.BLUE);
-        graphics.outline(x, y, w, h, (widget.isHovered() || widget.isFocused()) ? Theme.GLOW : Theme.BLUE);
-        graphics.fill(x + Theme.CASE_SPINE, y + Theme.ACCENT, x + w - Theme.ACCENT, y + h - Theme.ACCENT, Theme.CARD);
-        graphics.fill(x + Theme.ACCENT, y + Theme.ACCENT, x + Theme.CASE_SPINE - Theme.BORDER,
-                y + h - Theme.ACCENT, included ? Theme.GLOW : Theme.ORANGE);
+        graphics.fill(x + Theme.CASE_SPINE, y + Theme.ACCENT, x + w - Theme.ACCENT, y + h - Theme.ACCENT,
+                hot ? Theme.RAISED : Theme.CARD);
+        if (included) graphics.fill(x + Theme.ACCENT, y + Theme.ACCENT, x + Theme.CASE_SPINE - Theme.BORDER,
+                y + h - Theme.ACCENT, Theme.ORANGE);
+        graphics.outline(x, y, w, h, current ? Theme.ORANGE : hot ? Theme.HOVER : Theme.EDGE);
         int playbackWidth = Theme.SMALL_REEL * 2 + Theme.GAP * 5;
         if (current) {
             for (int offset : new int[]{Theme.SMALL_REEL + Theme.GAP, Theme.SMALL_REEL * 2 + Theme.GAP * 2}) {
@@ -79,10 +83,14 @@ public final class CassetteArtwork {
             }
             if (director.displayAdvancing()) notes(graphics, x + w - playbackWidth, y + h - Theme.ACCENT,
                     Theme.GAP * 2, Math.max(1, h / 3));
-        } else graphics.fill(x + w - Theme.GAP, y + h / 3, x + w - Theme.ACCENT, y + h * 2 / 3, Theme.BLUE);
+        } else if (included) {
+            var mark = Component.literal("✓");
+            graphics.text(font, mark, x + w - Theme.GAP - font.width(mark), y + (h - font.lineHeight) / 2 + Theme.BORDER, Theme.ARTIST, false);
+        }
+        int markSpace = included && !current ? font.width("✓") + Theme.GAP : 0;
         title.draw(graphics, font, track.title(), x + Theme.CASE_SPINE + Theme.LABEL_PADDING,
-                x + w - (current ? playbackWidth : Theme.GAP) - Theme.LABEL_PADDING, y + (h - font.lineHeight) / 2,
-                included ? Theme.ARTIST : Theme.TEXT, false, false, widget.isHovered());
+                x + w - (current ? playbackWidth : Theme.GAP + markSpace) - Theme.LABEL_PADDING, y + (h - font.lineHeight) / 2 + Theme.BORDER,
+                Theme.TEXT, false, false, widget.isHovered());
     }
 
     /** Held drag cassettes stay detached from playback. */
@@ -155,7 +163,7 @@ public final class CassetteArtwork {
         var geometry = geometry(x, y, w, h);
         if (!loaded) {
             graphics.outline(geometry.x(), geometry.y(), geometry.width(), geometry.height(),
-                    (widget.isHovered() || widget.isFocused()) ? Theme.GLOW : Theme.BLUE);
+                    (widget.isHovered() || widget.isFocused()) ? Theme.HOVER : Theme.EDGE);
             spindles(graphics, geometry, Theme.SPINDLE);
             return;
         }
@@ -165,7 +173,7 @@ public final class CassetteArtwork {
         w = geometry.width();
         h = geometry.height();
         graphics.fill(x, y, x + w, y + h, Theme.BLUE);
-        graphics.outline(x, y, w, h, (widget.isHovered() || widget.isFocused()) ? Theme.GLOW : current ? Theme.ORANGE : Theme.BLUE);
+        graphics.outline(x, y, w, h, current ? Theme.ORANGE : (widget.isHovered() || widget.isFocused()) ? Theme.HOVER : Theme.EDGE);
         graphics.outline(x + 2, y + 2, w - 4, h - 4, Theme.BACKGROUND);
         int labelX = geometry.labelX();
         int labelY = geometry.labelY();
@@ -190,7 +198,7 @@ public final class CassetteArtwork {
         graphics.disableScissor();
         if (!state.getString().isEmpty() && h - labelH >= font.lineHeight + Theme.LABEL_PADDING) {
             status.draw(graphics, font, state, x + Theme.GAP, x + w - Theme.GAP,
-                    y + h - font.lineHeight - Theme.BORDER, Theme.ORANGE, true, false, widget.isHovered());
+                    y + h - font.lineHeight - Theme.BORDER, Theme.TEXT, true, false, widget.isHovered());
         }
         if (state.getString().isEmpty()) {
             int baseY = y + h - Math.max(8, h / 10);
