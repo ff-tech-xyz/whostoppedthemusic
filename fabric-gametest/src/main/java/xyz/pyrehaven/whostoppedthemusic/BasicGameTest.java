@@ -353,6 +353,8 @@ final class BasicGameTest {
         context.runOnClient(client -> MusicDirector.get(client).togglePlayback());
         context.waitFor(client -> channelState(client, MusicDirector.get(client).current(), true).join());
         var fading = context.computeOnClient(client -> MusicDirector.get(client).current());
+        // V3 smooth fades: let the new song finish fading in, so only the jukebox moves the gain.
+        context.waitFor(client -> !(fading instanceof TrackSoundInstance track) || !track.fade().moving());
         float gain = context.computeOnClient(client -> channelGain(client, fading).join());
         context.runOnClient(client -> WhoStoppedTheMusic.settings().setJukebox(JukeboxSetting.PAUSE_MUSIC));
         context.waitTicks(25);

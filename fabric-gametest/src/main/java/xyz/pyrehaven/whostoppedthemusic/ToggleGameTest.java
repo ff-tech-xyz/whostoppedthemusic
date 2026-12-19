@@ -88,27 +88,38 @@ final class ToggleGameTest {
         context.waitTicks(2);
     }
 
+    /**
+     * V3 switch: a 1px rim (orange when on, EDGE when off; a focused row switch glows), an
+     * interior filled orange (on) or dark (off), and an inset knob right (on, white) or left
+     * (off, light grey). Wide switches sit inside a framed row whose border glows on focus.
+     */
     private static void pixels(ClientGameTestContext context, AbstractWidget toggle, Path capture, boolean on) {
         int scale = context.computeOnClient(client -> (int) client.getWindow().getGuiScale());
-        int left = context.computeOnClient(client -> toggle.getRight() - Theme.TOGGLE_WIDTH);
+        boolean wide = context.computeOnClient(client -> toggle.getWidth() > Theme.TOGGLE_WIDTH);
+        int left = context.computeOnClient(client -> toggle.getRight() - Theme.TOGGLE_WIDTH - (wide ? Theme.ACCENT * 2 : 0));
         int top = context.computeOnClient(client -> toggle.getY() + (toggle.getHeight() - Theme.TOGGLE_HEIGHT) / 2);
         boolean focused = context.computeOnClient(client -> toggle.isHovered() || toggle.isFocused());
         try {
             var image = javax.imageio.ImageIO.read(capture.toFile());
-            int knob = (on ? Theme.TOGGLE_WIDTH - Theme.TOGGLE_HEIGHT : 0) + Theme.BORDER;
-            if (focused) {
-                for (int x = 0; x < Theme.TOGGLE_WIDTH; x++) {
-                    for (int y : new int[] {0, Theme.TOGGLE_HEIGHT - 1}) {
-                        int actual = image.getRGB((left + x) * scale, (top + y) * scale);
-                        if (actual != Theme.TEXT) throw new AssertionError(capture + " focus outline missing at " + x + "," + y
-                                + " actual=" + Integer.toHexString(actual));
-                    }
+            int rim = !wide && focused ? Theme.HOVER : on ? Theme.ORANGE : Theme.EDGE;
+            for (int x = Theme.TOGGLE_HEIGHT / 4; x < Theme.TOGGLE_WIDTH - Theme.TOGGLE_HEIGHT / 4; x++) {
+                for (int y : new int[] {0, Theme.TOGGLE_HEIGHT - 1}) {
+                    int actual = image.getRGB((left + x) * scale, (top + y) * scale);
+                    if (actual != rim) throw new AssertionError(capture + " rim at " + x + "," + y
+                            + " expected=" + Integer.toHexString(rim) + " actual=" + Integer.toHexString(actual));
                 }
             }
-            // Interior scan excludes the focus outline and rounded cap, but covers every knob/track pixel.
-            for (int y = 2; y < Theme.TOGGLE_HEIGHT - 2; y++) {
-                for (int x = 1; x < Theme.TOGGLE_WIDTH - 1; x++) {
-                    int expected = x >= knob && x < knob + Theme.TOGGLE_HEIGHT - 2 ? Theme.TEXT
+            if (wide) {
+                int frame = focused ? Theme.HOVER : Theme.EDGE;
+                int actual = image.getRGB((toggle.getX() + toggle.getWidth() / 2) * scale, toggle.getY() * scale);
+                if (actual != frame) throw new AssertionError(capture + " row frame expected=" + Integer.toHexString(frame)
+                        + " actual=" + Integer.toHexString(actual));
+            }
+            int knob = (on ? Theme.TOGGLE_WIDTH - Theme.TOGGLE_HEIGHT : 0) + Theme.ACCENT;
+            int knobSize = Theme.TOGGLE_HEIGHT - Theme.ACCENT * 2;
+            for (int y = Theme.ACCENT; y < Theme.TOGGLE_HEIGHT - Theme.ACCENT; y++) {
+                for (int x = Theme.ACCENT + 1; x < Theme.TOGGLE_WIDTH - Theme.ACCENT - 1; x++) {
+                    int expected = x >= knob && x < knob + knobSize ? (on ? Theme.TEXT : Theme.ARTIST)
                             : on ? Theme.ORANGE : Theme.BACKGROUND;
                     int actual = image.getRGB((left + x) * scale, (top + y) * scale);
                     if (actual != expected) throw new AssertionError(capture + " on=" + on + " pixel " + x + "," + y

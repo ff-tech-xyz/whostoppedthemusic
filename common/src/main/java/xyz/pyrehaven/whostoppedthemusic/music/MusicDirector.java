@@ -174,7 +174,7 @@ public final class MusicDirector {
             }
         }
         if (current() instanceof TrackSoundInstance track && !fading.contains(track) && track.fade().moving()
-                && !track.fade().out() && !paused()) changed |= track.fade().tick();
+                && !track.fade().out() && !paused() && !jukeboxHolding()) changed |= track.fade().tick();
         if (changed) client.getSoundManager().refreshCategoryVolume(SoundSource.MUSIC);
     }
 

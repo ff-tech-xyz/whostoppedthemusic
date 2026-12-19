@@ -87,7 +87,9 @@ final class TransportGameTest {
         context.waitForScreen(MusicScreen.class);
         context.runOnClient(client -> {
             var controls = Screens.getWidgets(Compat.screen(client));
-            check(controls.size() == 8, "Vanilla controls omit Previous and retain Done");
+            check(controls.size() == 10, "Vanilla: tape, three mode tabs, Frequency, Jukebox, Play, Next, volume and Done (no Previous)");
+            check(controls.stream().noneMatch(w -> w.getMessage().getString().equals("Previous")), "Vanilla controls omit Previous");
+            check(controls.stream().anyMatch(w -> w.getMessage().getString().equals("Done")), "Vanilla controls retain Done");
             check(controls.stream().noneMatch(w -> w.getMessage().getString().equals("<")), "no previous-track button");
             var director = MusicDirector.get(client);
             var resolved = director.current().getSound().getLocation().toShortLanguageKey().replace('/', '.');
