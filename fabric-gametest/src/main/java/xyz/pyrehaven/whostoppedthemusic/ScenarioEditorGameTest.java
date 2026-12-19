@@ -91,14 +91,18 @@ final class ScenarioEditorGameTest {
         sliderKey(context, InputConstants.KEY_HOME);
         context.runOnClient(client -> check(config(client, forest).songs().getLast().weight() == 1, "slider Home reaches 1"));
         context.runOnClient(client -> check(Compat.screen(client).children().stream().filter(WeightSlider.class::isInstance)
-                .map(AbstractWidget.class::cast).findFirst().orElseThrow().getMessage().getString().contains("1 in 11 (9.1%)"), "focused chance uses this list's weight total"));
+                .map(AbstractWidget.class::cast).findFirst().orElseThrow().getMessage().getString().contains("Weight 1 · plays about 9% of the time"), "focused chance uses this list's weight total (1 in 11)"));
         context.takeScreenshot("editor-forest-normal");
         press(context, "Remove", 0);
         press(context, "Remove", 0);
         context.runOnClient(client -> client.getMusicManager().stopPlaying());
         context.waitFor(client -> MusicDirector.get(client).customPlayback().resolution().silent());
         context.runOnClient(client -> check(config(client, forest).songs().isEmpty(), "remove last produces empty silence"));
+        // V3: Reset throws edits away, so the first click only arms it.
         press(context, "Reset to vanilla", 0);
+        context.runOnClient(client -> check(config(client, forest).songs().isEmpty(), "first Reset click only asks for confirmation"));
+        context.takeScreenshot("editor-reset-armed");
+        press(context, "Click again", 0);
         context.runOnClient(client -> {
             var c = config(client, forest);
             var d = MusicDirector.get(client).customPlayback().defaults(forest).config();

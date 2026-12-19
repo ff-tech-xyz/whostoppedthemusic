@@ -174,7 +174,7 @@ public final class ScenarioScreen extends Screen {
         var c = config();
         if (c.hasNightSongs()) return text("night_count", c.nightSongs().size());
         var unset = text("night_unset");
-        return font.width(unset) + Theme.TAB_PADDING * 2 <= columnWidth - columnWidth / 2 ? unset : text("night");
+        return TabButton.fit(unset) <= columnWidth - columnWidth / 2 ? unset : text("night");
     }
 
     private void showNight(boolean value) {

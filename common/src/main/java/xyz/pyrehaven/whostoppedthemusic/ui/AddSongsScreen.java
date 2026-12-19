@@ -68,7 +68,9 @@ public final class AddSongsScreen extends Screen {
         left = (width - contentWidth) / 2;
         int x = left + Theme.PADDING;
         int available = contentWidth - Theme.PADDING * 2;
-        int y = Theme.BASIC_TOP + Theme.ROW * Theme.IMPORT_HEADER_ROWS;
+        // The search sits right under however many lines the hint needs.
+        int hintLines = Math.max(font.split(text("import_hint"), available).size(), font.split(text("import_busy"), available).size());
+        int y = Theme.BASIC_TOP + hintLines * Theme.LINE + Theme.GAP;
         search.setRectangle(available, Theme.CONTROL_HEIGHT, x, y);
         addRenderableWidget(search);
         int footer = height - Theme.MARGIN - Theme.CONTROL_HEIGHT;

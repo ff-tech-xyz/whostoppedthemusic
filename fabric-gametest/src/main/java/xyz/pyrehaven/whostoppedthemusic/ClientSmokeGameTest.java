@@ -46,7 +46,8 @@ public final class ClientSmokeGameTest implements FabricClientGameTest, ClientMo
             Map.entry("artworkOnly", ControlsGameTest::checkUnifiedControls),
             Map.entry("menuOnly", MenuGameTest::checkMenuPlayers),
             Map.entry("ownSongsOnly", LocalSongsGameTest::checkOwnSongs),
-            Map.entry("addSongsOnly", AddSongsGameTest::checkAddSongs));
+            Map.entry("addSongsOnly", AddSongsGameTest::checkAddSongs),
+            Map.entry("v3Only", V3GameTest::run));
 
     private static Consumer<ClientGameTestContext> selectedFeature() {
         var selected = FEATURES.entrySet().stream()

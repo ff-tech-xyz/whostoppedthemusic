@@ -9,6 +9,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import xyz.pyrehaven.whostoppedthemusic.ui.Palette;
 import xyz.pyrehaven.whostoppedthemusic.ui.Theme;
 import xyz.pyrehaven.whostoppedthemusic.compat.Keys;
 import xyz.pyrehaven.whostoppedthemusic.compat.Gui264;
@@ -58,7 +59,7 @@ public final class WeightSlider extends AbstractWidget {
         }
         int center = getY() + getHeight() / 2;
         int knob = getX() + Theme.GAP + (weight.getAsInt() - 1) * (getWidth() - Theme.GAP * 2) / 99;
-        graphics.fill(getX() + Theme.GAP, center - Theme.BORDER, getRight() - Theme.GAP, center + Theme.BORDER, active ? Theme.EDGE : Theme.MUTED);
+        graphics.fill(getX() + Theme.GAP, center - Theme.BORDER, getRight() - Theme.GAP, center + Theme.BORDER, active ? Theme.EDGE : Palette.SUNKEN_EDGE);
         if (active) graphics.fill(getX() + Theme.GAP, center - Theme.BORDER, knob, center + Theme.BORDER, Theme.ORANGE);
         graphics.fill(knob - Theme.ACCENT, getY() + Theme.BORDER, knob + Theme.ACCENT, getBottom() - Theme.BORDER,
                 !active ? Theme.MUTED : Theme.hot(this) ? Theme.HOVER : Theme.TEXT);

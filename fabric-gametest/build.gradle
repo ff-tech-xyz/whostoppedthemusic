@@ -73,7 +73,7 @@ tasks.named('runClientGameTest') {
     jvmArgs "-Xlog:class+load=info:file=${new File(evidenceDir, 'client-classes.log')}"
     systemProperty 'fabric.client.gametest.modid', 'whostoppedthemusic-test'
     ['transportOnly', 'basicOnly', 'basicUiOnly', 'discoveryOnly', 'customOnly', 'customUiOnly', 'biomeUiOnly',
-     'toggleOnly', 'previewOnly', 'controlsOnly', 'artworkOnly', 'menuOnly', 'ownSongsOnly', 'addSongsOnly'].each {
+     'toggleOnly', 'previewOnly', 'controlsOnly', 'artworkOnly', 'menuOnly', 'ownSongsOnly', 'addSongsOnly', 'v3Only'].each {
         systemProperty "whostoppedthemusic.${it}", project.hasProperty(it)
     }
 }

@@ -91,7 +91,6 @@ public final class Theme {
     public static final int TRACK_HEADER_HEIGHT = 18;
     public static final int TRACK_PLAY_WIDTH = 24;
     public static final int TRACK_REMOVE_WIDTH = 64;
-    public static final int IMPORT_HEADER_ROWS = 2;
     public static final int TRACK_SCROLLBAR_SPACE = 10;
     public static final int TRACK_TEXT_GAP = 4;
     public static final int TRANSPORT_RADIUS = 4;

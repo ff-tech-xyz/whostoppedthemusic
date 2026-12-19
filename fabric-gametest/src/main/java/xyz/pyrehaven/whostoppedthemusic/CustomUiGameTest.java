@@ -185,7 +185,8 @@ final class CustomUiGameTest {
             context.getInput().setCursorPos(0, 0);
             context.takeScreenshot("custom-main-small");
             context.runOnClient(client -> {
-                check(((EditBox) Compat.screen(client).children().getFirst()).getValue().equals("swamp"), "query retained on resize");
+                check(Compat.screen(client).children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
+                        .findFirst().orElseThrow().getValue().equals("swamp"), "query retained on resize");
                 click(client, rowButtons(client).stream().filter(b -> b.getMessage().getString().startsWith("Swamp")).findFirst().orElseThrow(), 0);
             });
             context.waitForScreen(ScenarioScreen.class);
