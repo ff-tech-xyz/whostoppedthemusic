@@ -137,11 +137,27 @@ final class CustomPlaybackGameTest {
                 && chosen.track().id().equals("minecraft:records/pigstep"));
         context.runOnClient(client -> check(((TrackSoundInstance) MusicDirector.get(client).current()).track().id().equals("minecraft:records/pigstep"), "thunder automatically interrupts into configured song"));
         var outside = context.computeOnClient(client -> MusicDirector.get(client).current());
+        context.runOnClient(client -> WhoStoppedTheMusic.settings().setFades(false));
         server.runCommand("fill -3 104 -3 3 104 3 stone");
         awaitWinner(context, swamp);
-        context.runOnClient(client -> check(MusicDirector.get(client).current() == outside, "noninterrupt biome lets thunder song finish under roof"));
+        context.runOnClient(client -> check(MusicDirector.get(client).current() == outside, "fades off: noninterrupt biome lets thunder song finish under roof"));
         server.runCommand("fill -3 104 -3 3 104 3 air");
         awaitWinner(context, thunder);
+        context.runOnClient(client -> check(MusicDirector.get(client).current() != outside
+                && MusicDirector.get(client).fading().isEmpty(), "thunder interrupts again, with a hard cut"));
+        awaitAudio(context);
+        var thunderSong = context.computeOnClient(client -> MusicDirector.get(client).current());
+        context.runOnClient(client -> WhoStoppedTheMusic.settings().setFades(true));
+        server.runCommand("fill -3 104 -3 3 104 3 stone");
+        awaitWinner(context, swamp);
+        context.runOnClient(client -> {
+            var director = MusicDirector.get(client);
+            check(director.fading().contains(thunderSong) && director.current() != thunderSong,
+                    "fades on: noninterrupt biome crossfades out of the thunder song under roof");
+        });
+        server.runCommand("fill -3 104 -3 3 104 3 air");
+        awaitWinner(context, thunder);
+        context.runOnClient(client -> check(MusicDirector.get(client).fading().isEmpty(), "interrupt cuts the crossfade's tail too"));
         context.runOnClient(client -> MusicDirector.get(client).next());
         awaitAudio(context);
         var pos = context.computeOnClient(client -> Compat.camera(client).blockPosition().immutable());
@@ -235,7 +251,9 @@ final class CustomPlaybackGameTest {
         awaitWinner(context, ScenarioId.biome("minecraft:the_end"));
         context.waitFor(client -> MusicDirector.get(client).current() != nether);
         context.runOnClient(client -> {
-            check(MusicDirector.get(client).music(null).replaceCurrentMusic(), "End inherits vanilla replace flag");
+            var p = MusicDirector.get(client).customPlayback();
+            check(p.defaults(ScenarioId.biome("minecraft:the_end")).config().interrupt(), "End inherits vanilla replace flag as Interrupt");
+            check(!MusicDirector.get(client).music(null).replaceCurrentMusic(), "vanilla never replaces Custom's song by itself");
             MusicDirector.get(client).next();
         });
         awaitAudio(context);
@@ -252,7 +270,7 @@ final class CustomPlaybackGameTest {
         awaitWinner(context, ScenarioId.special(Special.BOSS));
         context.runOnClient(client -> {
             var p = MusicDirector.get(client).customPlayback();
-            check(p.music().replaceCurrentMusic() && p.resolution().entries().equals(p.defaults(ScenarioId.special(Special.BOSS)).config().songs()), "boss overlay uses dragon defaults and interrupts");
+            check(p.defaults(ScenarioId.special(Special.BOSS)).config().interrupt() && p.resolution().entries().equals(p.defaults(ScenarioId.special(Special.BOSS)).config().songs()), "boss overlay uses dragon defaults and interrupts");
             Compat.bossOverlay(client).update(ClientboundBossEventPacket.createRemovePacket(id));
         });
     }

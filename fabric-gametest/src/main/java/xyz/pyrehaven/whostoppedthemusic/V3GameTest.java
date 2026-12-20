@@ -54,7 +54,7 @@ final class V3GameTest {
         nightTabs(context);
         fadesSwitch(context);
         inWorld(context);
-        LoggerFactory.getLogger("whostoppedthemusic-test").info("V3 PASS: mode tabs select directly, New group/rename/biome picker/My groups/in-group rows, Day|Night tabs with drag, fallback and click-again Clear night, Smooth fades switch, same-group walk keeps the song, dark-outside night list, fade-out tail on Next and instant cut with fades off");
+        LoggerFactory.getLogger("whostoppedthemusic-test").info("V3 PASS: mode tabs select directly, New group/rename/biome picker/My groups/in-group rows, Day|Night tabs with drag, fallback and click-again Clear night, Smooth fades switch, same-group walk keeps the song, dark-outside night list with a sudden switch, overlapping crossfade on Next and instant cut with fades off, biome crossfade and biome interrupt");
     }
 
     private static Stream<AbstractWidget> widgets(Minecraft client) {
@@ -251,20 +251,31 @@ final class V3GameTest {
                 var resolution = MusicDirector.get(client).customPlayback().resolution();
                 check(resolution.key().equals("group/g1@night"), "night key: " + resolution.key());
                 check(resolution.entries().stream().map(Deck.Entry::id).toList().equals(List.of(PIGSTEP)), "night list plays at night");
-                check(MusicDirector.get(client).current() == playing, "dusk never cuts the playing song");
+                var director = MusicDirector.get(client);
+                // Interrupt is on: dusk is a sudden switch to the night list, no fade either way.
+                check(director.current() != playing && director.current() instanceof TrackSoundInstance night
+                        && night.track().id().equals(PIGSTEP) && night.fade().level() == 1, "dusk with Interrupt on switches at once");
+                check(director.fading().isEmpty(), "a sudden switch leaves no fading tail");
             });
+            context.waitFor(client -> channelStopped(client, playing));
             server.runCommand("time set noon");
             context.waitFor(client -> !MusicDirector.get(client).customPlayback().resolution().night());
+            context.waitFor(client -> channelState(client, MusicDirector.get(client).current(), true).join());
+            SoundInstance day = context.computeOnClient(client -> MusicDirector.get(client).current());
 
             // Fades on: Next lets the old song fade out while the new one starts.
             context.runOnClient(client -> MusicDirector.get(client).next());
             context.runOnClient(client -> {
                 var director = MusicDirector.get(client);
-                check(director.fading().contains(playing), "Next fades the old song out");
-                check(director.current() != playing && director.current() instanceof TrackSoundInstance, "a new song started");
+                check(director.fading().contains(day), "Next fades the old song out");
+                check(director.current() != day && director.current() instanceof TrackSoundInstance, "a new song started");
             });
+            context.waitFor(client -> channelState(client, MusicDirector.get(client).current(), true).join()
+                    && channelState(client, day, true).join());
+            context.runOnClient(client -> check(((TrackSoundInstance) MusicDirector.get(client).current()).fade().level() < 1
+                    && ((TrackSoundInstance) day).fade().level() > 0, "both songs play together during the crossfade"));
             context.waitFor(client -> MusicDirector.get(client).fading().isEmpty());
-            context.waitFor(client -> channelStopped(client, playing));
+            context.waitFor(client -> channelStopped(client, day));
             context.waitFor(client -> channelState(client, MusicDirector.get(client).current(), true).join());
             context.runOnClient(client -> {
                 var current = (TrackSoundInstance) MusicDirector.get(client).current();
@@ -285,7 +296,62 @@ final class V3GameTest {
                 WhoStoppedTheMusic.settings().setFades(true);
                 WhoStoppedTheMusic.settings().deleteGroup("g1");
             });
+            biomeSwitches(context, server);
         }
+    }
+
+    /** Ungrouped biomes: a crossfade into other music, a sudden switch into an interrupting biome. */
+    private static void biomeSwitches(ClientGameTestContext context,
+                                      net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server) {
+        context.runOnClient(client -> {
+            var settings = WhoStoppedTheMusic.settings();
+            var birch = MusicDirector.get(client).customPlayback().defaults(BIRCH).config();
+            settings.setScenario(BIRCH, birch.withInterrupt(false).withSongs(List.of(new Deck.Entry("minecraft:music/game/sweden", 1))), birch);
+            var taiga = MusicDirector.get(client).customPlayback().defaults(TAIGA).config();
+            settings.setScenario(TAIGA, taiga.withInterrupt(false).withSongs(List.of(new Deck.Entry(PIGSTEP, 1))), taiga);
+        });
+        server.runCommand("tp @a -20 100 0");
+        context.waitFor(client -> MusicDirector.get(client).customPlayback().resolution().winners().equals(List.of(BIRCH)));
+        context.runOnClient(client -> MusicDirector.get(client).next());
+        context.waitFor(client -> channelState(client, MusicDirector.get(client).current(), true).join()
+                && MusicDirector.get(client).fading().isEmpty());
+        SoundInstance birchSong = context.computeOnClient(client -> MusicDirector.get(client).current());
+        server.runCommand("tp @a 20 100 0");
+        context.waitFor(client -> MusicDirector.get(client).customPlayback().resolution().winners().equals(List.of(TAIGA)));
+        context.runOnClient(client -> {
+            var director = MusicDirector.get(client);
+            check(director.fading().contains(birchSong), "Interrupt off, fades on: the Birch Forest song fades out");
+            check(director.current() instanceof TrackSoundInstance taiga && taiga.track().id().equals(PIGSTEP),
+                    "the Taiga song starts at once, over the fading one");
+        });
+        context.waitFor(client -> channelState(client, MusicDirector.get(client).current(), true).join());
+        context.waitFor(client -> channelStopped(client, birchSong));
+        context.waitFor(client -> !((TrackSoundInstance) MusicDirector.get(client).current()).fade().moving());
+
+        // Interrupt on: walking into Birch Forest is a sudden switch, even mid-song.
+        context.runOnClient(client -> {
+            var settings = WhoStoppedTheMusic.settings();
+            var birch = MusicDirector.get(client).customPlayback().defaults(BIRCH).config();
+            settings.setScenario(BIRCH, settings.scenario(BIRCH, birch).withInterrupt(true), birch);
+        });
+        SoundInstance taigaSong = context.computeOnClient(client -> MusicDirector.get(client).current());
+        server.runCommand("tp @a -20 100 0");
+        context.waitFor(client -> MusicDirector.get(client).customPlayback().resolution().winners().equals(List.of(BIRCH)));
+        context.runOnClient(client -> {
+            var director = MusicDirector.get(client);
+            check(director.fading().isEmpty() && director.current() != taigaSong, "Interrupt: no fade-out, the song is replaced");
+            check(director.current() instanceof TrackSoundInstance birch && birch.fade().level() == 1
+                    && birch.track().id().equals("minecraft:music/game/sweden"), "the new song starts at full volume right away");
+        });
+        context.waitFor(client -> channelStopped(client, taigaSong));
+        context.waitFor(client -> channelState(client, MusicDirector.get(client).current(), true).join());
+        context.runOnClient(client -> {
+            var settings = WhoStoppedTheMusic.settings();
+            for (var id : List.of(BIRCH, TAIGA)) {
+                var d = MusicDirector.get(client).customPlayback().defaults(id).config();
+                settings.setScenario(id, d, d);
+            }
+        });
     }
 
     private static Object field(Object owner, String name) { return CustomUiSupport.field(owner, name); }
