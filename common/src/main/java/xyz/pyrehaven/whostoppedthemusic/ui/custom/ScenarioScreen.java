@@ -208,7 +208,8 @@ public final class ScenarioScreen extends Screen {
             addRenderableWidget(Theme.button(priorityX, y, step, Component.literal("−"), button -> edit(c -> c.withPriority(Math.max(1, c.priority() - 1)))));
             priority = addRenderableWidget(Theme.button(priorityX + step, y, cell - step * 2, text("priority", config().priority()), button -> {}));
             addRenderableWidget(Theme.button(priorityX + cell - step, y, step, Component.literal("+"), button -> edit(c -> c.withPriority(Math.min(10, c.priority() + 1)))));
-            toggle(last - cell - Theme.GAP, y, cell, "interrupt", () -> config().interrupt(), () -> edit(c -> c.withInterrupt(!c.interrupt())));
+            toggle(last - cell - Theme.GAP, y, cell, "interrupt", () -> config().interrupt(), () -> edit(c -> c.withInterrupt(!c.interrupt())))
+                    .hint(text("interrupt_hint"));
         }
         int second = y + Theme.ROW;
         if (special && !fixed) {
@@ -241,10 +242,10 @@ public final class ScenarioScreen extends Screen {
         resetButton = reset;
     }
 
-    private void toggle(int x, int y, int width, String key, BooleanSupplier value, Runnable change) {
+    private Toggle toggle(int x, int y, int width, String key, BooleanSupplier value, Runnable change) {
         var toggle = new Toggle(text(key + "_short"), text(key), value, change);
         toggle.setRectangle(width, Theme.CONTROL_HEIGHT, x, y);
-        addRenderableWidget(toggle);
+        return addRenderableWidget(toggle);
     }
 
     private static boolean validInteger(String value) {
@@ -352,8 +353,10 @@ public final class ScenarioScreen extends Screen {
             var hint = !night ? text("empty_day") : config().hasNightSongs() ? text("empty_night") : text("night_falls_back");
             var lines = font.split(hint, columnWidth - Theme.GAP * 2);
             int y = listTop + Theme.GAP;
+            // On small screens the list can reach past the weight slider; stay inside both.
+            int limit = Math.min(songs.getBottom(), weight.getY()) - Theme.GAP;
             for (var line : lines) {
-                if (y + font.lineHeight > weight.getY() - Theme.GAP) break;
+                if (y + font.lineHeight > limit) break;
                 graphics.text(font, line, rightX + Theme.GAP, y, Theme.ARTIST, false);
                 y += Theme.LINE;
             }
