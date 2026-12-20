@@ -5,14 +5,14 @@ package xyz.pyrehaven.whostoppedthemusic.music;
  * Each song keeps its own; the sound engine multiplies the song's volume by {@link #level()}.
  */
 public final class Fade {
-    /** Skipping to another song (Next, Previous, a picked song): a quick crossfade. */
-    public static final int SKIP_TICKS = 10;
-    /** The scenario changes (another biome, weather, boss...): a slower fade out. */
-    public static final int SCENARIO_TICKS = 40;
-    /** A song that starts right after a fade comes in over this many ticks. */
-    public static final int IN_TICKS = 20;
-    /** Fade-ins only follow a fade-out that ended at most this long ago (covers the gap between songs). */
-    public static final int CROSSFADE_WINDOW_TICKS = SCENARIO_TICKS + 200;
+    /** Skipping to another song (Next, Previous, a picked song): the old song fades out over this... */
+    public static final int SKIP_OUT_TICKS = 20;
+    /** ...while the new one fades in over this, both playing at once. */
+    public static final int SKIP_IN_TICKS = 20;
+    /** The scenario changes (another biome, weather, night...): the old song fades out over this... */
+    public static final int SCENARIO_OUT_TICKS = 50;
+    /** ...while the new scenario's song fades in over this, both playing at once. */
+    public static final int SCENARIO_IN_TICKS = 40;
     /** Starting level of a fade-in. Not 0: a silent start would hide Minecraft's Now Playing toast. */
     public static final float START = 0.05f;
 
@@ -29,11 +29,13 @@ public final class Fade {
 
     public boolean silent() { return level <= 0; }
 
+    /** Down to silence from wherever the level is now. */
     public void fadeOut(int ticks) {
         step = -level / Math.max(1, ticks);
         if (step == 0) step = -1;
     }
 
+    /** Up to full volume, starting from {@link #START}. */
     public void fadeIn(int ticks) {
         level = START;
         step = (1 - START) / Math.max(1, ticks);

@@ -11,7 +11,9 @@ import xyz.pyrehaven.whostoppedthemusic.music.custom.ScenarioConfig.Frequency;
 import xyz.pyrehaven.whostoppedthemusic.music.custom.Situation.Precipitation;
 
 /**
- * Stateless resolver. MusicDirector supplies its previous tick's winners, empty on first use.
+ * Stateless resolver. The caller supplies the winners (and night) the music last followed,
+ * empty on first use; a scenario interrupts only when it newly wins against those, or when
+ * day turns to night (or back) on a winner with its own night list.
  *
  * A biome that belongs to one of the player's groups competes as that group: the group's
  * config is used instead of the biome's own, and every biome of the group resolves to the same
@@ -29,9 +31,17 @@ public final class ContextResolver {
     /** {@code groups} maps a biome to the group it belongs to; biomes not in it compete as themselves. */
     public static Resolution resolve(Situation situation, Map<ScenarioId, ScenarioConfig> configs,
                                      Collection<ScenarioId> previousWinners, Map<ScenarioId, ScenarioId> groups) {
+        return resolve(situation, configs, previousWinners, groups, false);
+    }
+
+    /** {@code previousNight} is the previous resolution's {@link Resolution#night()}. */
+    public static Resolution resolve(Situation situation, Map<ScenarioId, ScenarioConfig> configs,
+                                     Collection<ScenarioId> previousWinners, Map<ScenarioId, ScenarioId> groups,
+                                     boolean previousNight) {
+        var previous = new Previous(previousWinners, previousNight);
         boolean night = situation.night();
-        if (situation.credits()) return combine(List.of(ScenarioId.special(Special.CREDITS)), configs, previousWinners, night);
-        if (situation.menu()) return combine(List.of(ScenarioId.special(Special.MENU)), configs, previousWinners, night);
+        if (situation.credits()) return combine(List.of(ScenarioId.special(Special.CREDITS)), configs, previous, night);
+        if (situation.menu()) return combine(List.of(ScenarioId.special(Special.MENU)), configs, previous, night);
 
         var candidates = new ArrayList<ScenarioId>();
         candidates.add(place(situation.biome(), groups));
@@ -43,7 +53,7 @@ public final class ContextResolver {
         }
         int priority = candidates.stream().mapToInt(id -> config(configs, id).priority()).max().orElseThrow();
         return combine(candidates.stream().filter(id -> config(configs, id).priority() == priority).toList(),
-                configs, previousWinners, night);
+                configs, previous, night);
     }
 
     /** The scenario that plays in {@code biome}: its group if it has one, else the biome itself. */
@@ -69,8 +79,10 @@ public final class ContextResolver {
         return !config.mustBeOutside() || (s.canSeeSky() && s.exposedToRain());
     }
 
+    private record Previous(Collection<ScenarioId> winners, boolean night) {}
+
     private static Resolution combine(List<ScenarioId> winners, Map<ScenarioId, ScenarioConfig> configs,
-                                      Collection<ScenarioId> previousWinners, boolean night) {
+                                      Previous previous, boolean night) {
         // Night lists only take part when one of the winners has one; otherwise nothing changes at dusk.
         boolean useNight = night && winners.stream().anyMatch(id -> config(configs, id).hasNightSongs());
         var songs = new TreeMap<String, Integer>();
@@ -81,7 +93,8 @@ public final class ContextResolver {
             var config = config(configs, id);
             boolean unconditional = id.equals(ScenarioId.special(Special.MENU))
                     || id.equals(ScenarioId.special(Special.CREDITS));
-            interrupt |= unconditional || (!previousWinners.contains(id) && config.interrupt());
+            boolean nightTurned = useNight != previous.night() && config.hasNightSongs();
+            interrupt |= unconditional || (config.interrupt() && (!previous.winners().contains(id) || nightTurned));
             if (config.frequency().ordinal() > frequency.ordinal()) frequency = config.frequency();
             if (config.jukebox() == JukeboxSetting.PAUSE_MUSIC) jukebox = JukeboxSetting.PAUSE_MUSIC;
             for (var song : config.songs(useNight)) songs.merge(song.id(), song.weight(), Math::addExact);

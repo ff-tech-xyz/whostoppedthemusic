@@ -19,7 +19,12 @@ import xyz.pyrehaven.whostoppedthemusic.Settings;
 import xyz.pyrehaven.whostoppedthemusic.music.Deck;
 import xyz.pyrehaven.whostoppedthemusic.music.TrackLibrary;
 
-/** Custom selection adapter inside MusicDirector, with vanilla still owning timing and channels. */
+/**
+ * Custom selection inside MusicDirector: resolves the scenario every tick and keeps one deck per
+ * scenario key. Vanilla still owns the gap between songs and the channels; MusicDirector owns
+ * every switch between scenarios (see {@link ScenarioTransition}), so the {@link Music} handed to
+ * vanilla never asks it to replace the playing song.
+ */
 public final class CustomPlayback {
     private final Settings settings;
     private final TrackLibrary library;
@@ -30,6 +35,7 @@ public final class CustomPlayback {
     private record GroupDefaults(List<String> biomes, CustomDefaults.Default value) {}
     private final LinkedHashMap<String, Deck> decks = new LinkedHashMap<>(32, 0.75f, true);
     private Resolution resolution;
+    private Resolution followed;
     private Music music;
     private boolean edited;
     private ScenarioId currentBiome;
@@ -42,12 +48,16 @@ public final class CustomPlayback {
 
     public BiomeCatalog catalog() { return catalog; }
     public Resolution resolution() { return resolution; }
+    /** The scenario the music last followed; interrupts are worked out against it. */
+    public Resolution followed() { return followed; }
+    /** The music now follows the current scenario. */
+    public void follow() { followed = resolution; }
     public Music music() { return music; }
     public boolean edited() { return edited; }
     public Deck deck() { return decks.get(resolution.key()); }
 
     public void reload() { loadedDefaults.clear(); groupDefaults.clear(); currentBiome = null; }
-    public void resetWinners() { resolution = null; }
+    public void resetWinners() { resolution = null; followed = null; }
 
     public CustomDefaults.Default defaults(ScenarioId id) {
         if (id.kind() == ScenarioId.Kind.GROUP) return groupDefaults(id);
@@ -90,16 +100,14 @@ public final class CustomPlayback {
             var place = ContextResolver.place(situation.biome(), groups);
             if (place.kind() == ScenarioId.Kind.GROUP) configs.put(place, settings.scenario(place, defaults(place).config()));
         }
-        String previousKey = resolution == null ? null : resolution.key();
-        var previous = resolution == null ? List.<ScenarioId>of() : resolution.winners();
-        var resolved = ContextResolver.resolve(situation, configs, previous, groups);
+        // Against the scenario the music follows, so an interrupt waits out a pause or a jukebox.
+        var previous = followed == null ? List.<ScenarioId>of() : followed.winners();
+        var resolved = ContextResolver.resolve(situation, configs, previous, groups, followed != null && followed.night());
         var available = library.tracks().stream().filter(t -> t.playable()).map(t -> t.id()).collect(Collectors.toSet());
         resolution = new Resolution(resolved.winners(), resolved.entries().stream().filter(e -> available.contains(e.id())).toList(),
                 resolved.interrupt(), resolved.frequency(), resolved.jukebox(), resolved.night());
         edited = resolution.winners().stream().anyMatch(id -> settings.songsEdited(id, defaults(id).config()));
         String key = resolution.key();
-        // A held pause or volume fade can defer vanilla's pool-change check beyond this tick.
-        boolean replace = resolution.interrupt() || key.equals(previousKey) && music.replaceCurrentMusic();
         var deck = decks.computeIfAbsent(key, ignored -> new Deck(new Random()));
         if (decks.size() > 32) decks.remove(decks.keySet().iterator().next());
         deck.configure(resolution.entries(), true);
@@ -108,6 +116,6 @@ public final class CustomPlayback {
                 : "custom/mix/" + UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
         music = new Music(Holder.direct(SoundEvent.createVariableRangeEvent(
                 Identifier.fromNamespaceAndPath("whostoppedthemusic", path))),
-                source.minDelay(), source.maxDelay(), replace);
+                source.minDelay(), source.maxDelay(), false);
     }
 }

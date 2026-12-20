@@ -17,6 +17,10 @@ public interface MusicManagerAccessor {
     @Accessor("currentMusic")
     SoundInstance whostoppedthemusic$currentMusic();
 
+    /** Lets go of a song that keeps playing on its own (a crossfade's fading tail). */
+    @Accessor("currentMusic")
+    void whostoppedthemusic$currentMusic(SoundInstance sound);
+
     @Accessor("nextSongDelay")
     void whostoppedthemusic$nextSongDelay(int delay);
 

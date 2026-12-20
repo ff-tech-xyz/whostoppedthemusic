@@ -2,12 +2,9 @@ package xyz.pyrehaven.whostoppedthemusic.mixin;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.MusicManager;
-import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.sounds.Music;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.util.RandomSource;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -17,13 +14,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.pyrehaven.whostoppedthemusic.music.DirectorAccess;
-import xyz.pyrehaven.whostoppedthemusic.music.Fade;
 import xyz.pyrehaven.whostoppedthemusic.music.MusicDirector;
 
 @Mixin(MusicManager.class)
 public abstract class MusicManagerMixin implements DirectorAccess {
     @Shadow @Final private Minecraft minecraft;
-    @Shadow @Final private RandomSource random;
     @Unique private MusicDirector whostoppedthemusic$director;
     @Unique private boolean whostoppedthemusic$stopPickedDelay;
 
@@ -73,20 +68,6 @@ public abstract class MusicManagerMixin implements DirectorAccess {
         return whostoppedthemusic$director().frequency(((MusicManagerAccessor) manager).whostoppedthemusic$frequency());
     }
 
-    // Smooth fades: the manager replaces the song because the scenario changed (biome, weather...).
-    @Redirect(method = "tick", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/sounds/SoundManager;stop(Lnet/minecraft/client/resources/sounds/SoundInstance;)V"))
-    private void whostoppedthemusic$replace(SoundManager sounds, SoundInstance sound) {
-        whostoppedthemusic$director().release(sounds, sound, Fade.SCENARIO_TICKS);
-    }
-
-    // Smooth fades: Next, Previous, a picked song (Stop and mode switches cut instead, see MusicDirector).
-    @Redirect(method = "stopPlaying()V", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/sounds/SoundManager;stop(Lnet/minecraft/client/resources/sounds/SoundInstance;)V"))
-    private void whostoppedthemusic$release(SoundManager sounds, SoundInstance sound) {
-        whostoppedthemusic$director().release(sounds, sound, Fade.SKIP_TICKS);
-    }
-
     @Inject(method = "startPlaying", at = @At("HEAD"), cancellable = true)
     private void whostoppedthemusic$empty(Music music, CallbackInfo ci) {
         if (!whostoppedthemusic$director().mayStart()) ci.cancel();
@@ -113,12 +94,6 @@ public abstract class MusicManagerMixin implements DirectorAccess {
     // after a pause or mode switch. Do what 26.2+ does when the game didn't.
     @Inject(method = "stopPlaying()V", at = @At("TAIL"))
     private void whostoppedthemusic$stopGap(CallbackInfo ci) {
-        if (whostoppedthemusic$stopPickedDelay) return;
-        var accessor = (MusicManagerAccessor) (Object) this;
-        var director = whostoppedthemusic$director();
-        var frequency = director.frequency(accessor.whostoppedthemusic$frequency());
-        accessor.whostoppedthemusic$nextSongDelay(
-                ((MusicFrequencyInvoker) (Object) frequency).whostoppedthemusic$nextSongDelay(
-                        director.music(minecraft.getSituationalMusic()), random) + 100);
+        if (!whostoppedthemusic$stopPickedDelay) whostoppedthemusic$director().pickGap();
     }
 }

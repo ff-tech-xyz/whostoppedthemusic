@@ -261,10 +261,10 @@ final class V3FeaturesTest {
         assertTrue(fade.silent());
         assertFalse(fade.moving());
         assertFalse(fade.tick(), "a finished fade stays put");
-        fade.fadeIn(Fade.IN_TICKS);
+        fade.fadeIn(Fade.SKIP_IN_TICKS);
         assertTrue(fade.level() > 0, "a fade-in never starts at zero");
         assertFalse(fade.out());
-        for (int i = 0; i < Fade.IN_TICKS; i++) fade.tick();
+        for (int i = 0; i < Fade.SKIP_IN_TICKS; i++) fade.tick();
         assertEquals(1, fade.level(), 1e-6);
         assertFalse(fade.moving());
         fade.fadeOut(0);
