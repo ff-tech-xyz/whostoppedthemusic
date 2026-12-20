@@ -6,9 +6,10 @@ A new look and three player-requested features. Same jar for Fabric and NeoForge
 
 **New features**
 
-- **Night music.** Biomes and groups get **Day | Night** tabs above their song list. Give a biome its own night songs and they play from dusk to dawn (whenever Minecraft considers it dark outside); with no night list the day songs keep playing, as before. **Clear night** goes back to the day songs. Dusk never cuts the song that's playing.
+- **Night music.** Biomes and groups get **Day | Night** tabs above their song list. Give a biome its own night songs and they play from dusk to dawn (whenever Minecraft considers it dark outside); with no night list the day songs keep playing, as before. **Clear night** goes back to the day songs. At dusk the music crossfades to the night list (Smooth fades on), switches at once (Interrupt on) or waits for the playing song to end (both off).
 - **Biome groups.** **+ New group** lets several biomes share one soundtrack, say Birch Forest and Taiga. Name it, pick its biomes, and set its songs, night songs, priority, Interrupt, Frequency and Jukebox once. Walking from one biome of a group into another never restarts the song. A biome in a group plays the group's music; its own settings come back if you take it out. Groups live under **My groups**, and grouped biomes show which group they're in.
-- **Smooth fades (on by default).** In Basic and Custom, songs fade out and the next one fades in when you skip or walk into a biome or situation with different music, instead of cutting off. A **Smooth fades** switch under the player turns it off. Stop, Pause and previews still act at once.
+- **Smooth fades (on by default).** In Basic and Custom, a skip or a walk into a biome or situation with different music is a real crossfade: the next song starts straight away and fades in while the old one fades out. A **Smooth fades** switch under the player turns it off. Stop, Pause and previews still act at once.
+- **Interrupt is a sudden switch.** A scenario with Interrupt on now cuts to its music at once, even between songs, instead of fading or waiting for the gap. The first interrupt after a scenario change works too.
 
 **The V3 interface**
 

@@ -84,7 +84,7 @@ The **Music** slider controls the same Music volume setting as Minecraft's own s
 
 ### Smooth fades
 
-With **Smooth fades** on (the default), Basic and Custom fade the old song out when the music changes, whether you skip a song or walk into a biome or situation with other music, and fade the next song in. Turn the switch off to cut straight to the next song as before. Stop, Pause and previews always act at once. Vanilla mode keeps Minecraft's own behaviour.
+With **Smooth fades** on (the default), Basic and Custom crossfade when the music changes, whether you skip a song or walk into a biome or situation with other music: the next song starts at once and fades in while the old one fades out. Turn the switch off to cut straight to the next song as before. Stop, Pause and previews always act at once. Vanilla mode keeps Minecraft's own behaviour.
 
 ### Frequency
 
@@ -114,7 +114,7 @@ Custom can use a different jukebox setting for each scenario.
 
 **Priority** decides which scenario wins when several apply. Higher numbers win; equal priorities combine their song lists, adding the weights of shared songs. Menu and Credits take precedence on their screens. An empty winning list means silence, so disable an unwanted scenario rather than emptying it if you want another scenario to take over.
 
-**Interrupt** lets a newly winning scenario replace the current song immediately. With it off, the outgoing song can finish first.
+**Interrupt** makes a newly winning scenario a sudden switch: the current song stops and the new scenario's music starts at once, with no fade. With it off, the change crossfades (Smooth fades on) or the outgoing song finishes first (Smooth fades off).
 
 **Outside** makes a weather scenario require exposure to the weather. Turn it off if you want that weather's soundtrack while sheltered too.
 

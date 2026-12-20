@@ -12,7 +12,7 @@ Press **M**, or click the bottom-left title/pause cassette. Settings save as you
 | Previous | Basic/Custom history for the current deck; not available in Vanilla |
 | Stop | Basic only: silence until Play, Next, row Play or restart; not saved |
 | Shuffle | Basic only: switch between a shuffled deck and list order |
-| Smooth fades | Basic and Custom: fade songs out and in when the music changes (on by default) |
+| Smooth fades | Basic and Custom: crossfade between songs on skips and on biome or situation changes (on by default) |
 | Music slider | Minecraft's Music volume, without changing Master or Records |
 | Frequency | Gap between songs: Default, Frequent or Constant; doesn't cut a playing song. The button shows the current value |
 | Jukebox | Pause music within 64 blocks of a playing jukebox, or Play over. The button shows the current value |
@@ -24,7 +24,13 @@ Music Toast in Minecraft's sound options controls the vanilla left-side song-cha
 
 ### Smooth fades
 
-On by default. In Basic and Custom, when the song changes because you press Next, Previous or a song's play button, the old song fades out over half a second while the new one fades in. When it changes because the winning scenario changed (another biome or group, weather, a boss, and so on) and that scenario interrupts, the old song fades out over two seconds; the next song then fades in over one second. Turned off, songs cut as in 1.x. Stop, Pause, previews, mode switches, a removed or broken song and jukebox holds always act at once. Volume changes apply to fading songs too. Vanilla mode keeps Minecraft's own behaviour.
+On by default. In Basic and Custom a change of song is a crossfade: the new song starts right away and fades in while the old one fades out, so for a moment both play together.
+
+- **Next, Previous or a song's play button:** the old song fades out over one second while the new one fades in over one second.
+- **Custom, the winning scenario changes** (another biome or group, weather, night, a boss, and so on) **and it doesn't interrupt:** the old song fades out over two and a half seconds while the new scenario's song fades in over two. If the new scenario is silent, the old song just fades away. Walking between two biomes that play exactly the same songs (Plains and River, say) keeps the song going instead of crossfading; biomes of one group never even change scenario.
+- **The new scenario interrupts:** a sudden switch, see Interrupt below. Interrupt always wins over Smooth fades.
+
+Turned off, a skip cuts straight to the next song and a noninterrupting scenario change lets the playing song finish; the next song then comes from the new scenario. Stop, Pause, previews, mode switches, a removed or broken song, leaving a world and jukebox holds always act at once and also silence any song still fading out. Volume changes apply to fading songs too. Vanilla mode keeps Minecraft's own behaviour.
 
 ## Custom scenarios
 
@@ -48,7 +54,7 @@ The camera-block biome always competes; if it belongs to one of your groups, the
 
 Thunder can compete alongside Rain or Snow. Dry precipitation means no weather special applies. Weather starts with **Must be outside** on, requiring sky visibility and rain-heightmap exposure. Underground starts at **Y level 64**: Y63 can qualify, Y64 cannot; an open pit with sky visibility doesn't qualify.
 
-Higher priority wins. Ties combine the winning lists, summing weights for shared songs. The most frequent winning Frequency is used; Jukebox pauses if any winner requests Pause music. Interrupt applies when a newly winning scenario requests it. Menu and Credits always interrupt; Boss starts with Interrupt on. Biomes inherit vanilla's replace-current flag; other specials start with Interrupt off. A noninterrupting change lets the outgoing song finish.
+Higher priority wins. Ties combine the winning lists, summing weights for shared songs. The most frequent winning Frequency is used; Jukebox pauses if any winner requests Pause music. **Interrupt current song** is a sudden switch: when a scenario with Interrupt on starts winning, the playing song (and any song still fading out) stops at once and the new scenario's song starts straight away at full volume, without waiting for the usual gap between songs. If its list is empty, the music stops. Day turning to night (or back) on a winning scenario with a night list counts as starting to win. Menu and Credits always interrupt; Boss starts with Interrupt on. Biomes inherit vanilla's replace-current flag; other specials start with Interrupt off. A noninterrupting change crossfades with Smooth fades on, and otherwise lets the outgoing song finish. An interrupt that happens while the music is paused or held by a jukebox takes effect when it resumes.
 
 An empty winning list means silence, not fallback. An empty list tied with a nonempty winner still combines with that other list. Missing/unplayable songs are skipped; if every winning entry is unavailable, nothing starts. Add songs to an edited Pale Garden list to override its normal zero-music-volume behavior; the Music slider still applies.
 
